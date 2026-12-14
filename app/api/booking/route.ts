@@ -10,7 +10,6 @@ import {
   validateBookingPayload,
   type BookingPayload,
 } from "@/lib/validation";
-import { getWhatsAppMode } from "@/lib/whatsapp/provider";
 
 export async function POST(request: Request) {
   try {
@@ -54,7 +53,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          message: "Demo appointment request received.",
+          message: "Appointment request received.",
         },
         { status: 200 }
       );
@@ -90,9 +89,8 @@ export async function POST(request: Request) {
     }
 
     const normalizedPhone = normalizeIndianPhone(payload.phone);
-    const whatsappMode = getWhatsAppMode();
     const emailMode = getEmailMode();
-    const isDemoSubmission = whatsappMode === "mock" || emailMode === "mock";
+    const isSimulated = emailMode === "mock";
 
     const supabase = createServerSupabaseClient();
 
@@ -110,7 +108,7 @@ export async function POST(request: Request) {
         status: "booked",
         priority: "normal",
         email_delivery_status: "pending",
-        is_simulated: isDemoSubmission,
+        is_simulated: isSimulated,
       })
       .select("id")
       .single();
@@ -136,9 +134,7 @@ export async function POST(request: Request) {
         source: "website_booking_form",
         status: "pending",
         email_delivery_status: "pending",
-        whatsapp_confirmation_status: "not_sent",
-        message_provider: whatsappMode,
-        is_simulated: isDemoSubmission,
+        is_simulated: isSimulated,
       })
       .select("id")
       .single();

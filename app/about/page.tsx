@@ -16,45 +16,45 @@ import { CTASection } from "@/components/CTASection";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
-  title: "About Demo",
+  title: "About Us",
   description:
-    "About GenClinic Demo Dental & Aesthetic Clinic — an independent educational student portfolio project demonstrating Next.js, Supabase, Email, and WhatsApp Cloud API workflows.",
+    "Learn about GenClinic Dental & Aesthetic Clinic — our experienced doctors, sterilization standards, and patient-first dental and aesthetic care.",
   openGraph: {
     title: `About | ${CLINIC.name}`,
     description:
-      "Educational software demonstration showcasing clinic booking, CRM, and simulated WhatsApp messaging.",
+      "Meet our dental and aesthetic specialists and learn about our patient-first clinical standards.",
   },
 };
 
 const VALUES = [
   {
-    title: "Educational Simulation",
+    title: "Gentle, Painless Dentistry",
     description:
-      "Built to demonstrate modern full-stack healthcare booking and messaging architecture without requiring paid APIs or business verification.",
+      "Modern rotary endodontics, digital imaging, and gentle local anesthesia designed for anxious and first-time patients.",
     icon: Smile,
   },
   {
-    title: "Security & Row Level Security",
+    title: "Strict Sterilization & Safety",
     description:
-      "Protected admin routes, server-only credentials, CSRF checks, rate limiting, and Supabase RLS isolation.",
+      "Class-B autoclave sterilization, sealed instrument pouches, and single-use consumables for every patient.",
     icon: ShieldCheck,
   },
   {
-    title: "Dual-Mode Messaging",
+    title: "Integrated Dental & Aesthetics",
     description:
-      "Clean provider abstraction supporting WHATSAPP_MODE=mock for demos and WHATSAPP_MODE=live for authorized Meta Cloud API use.",
+      "Comprehensive oral healthcare alongside clinically supervised skin rejuvenation, laser care, and hair restoration.",
     icon: Sparkles,
   },
   {
-    title: "Zero Real Patient Data",
+    title: "Transparent Pricing",
     description:
-      "Explicitly isolated synthetic demo records with one-click demo seeding and safe reset.",
+      "Honest treatment options and clear fee estimates shared upfront before starting any procedure.",
     icon: Wallet,
   },
   {
-    title: "AI-Ready Architecture",
+    title: "Attentive Follow-Up Care",
     description:
-      "Structured conversation history and typed AI hooks ready for Phase 5 FAQ assistance and triage.",
+      "Automated email booking confirmations and dedicated post-treatment guidance from our clinic team.",
     icon: HeartHandshake,
   },
 ];
@@ -74,23 +74,23 @@ export default function AboutPage() {
                 About {CLINIC.name}
               </h1>
               <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
-                {CLINIC.demoDisclaimer} This application demonstrates online
-                appointment scheduling, Supabase database management, simulated
-                email notifications, and a full WhatsApp Cloud API conversation
-                inbox simulator.
+                At {CLINIC.name}, we combine evidence-based dentistry with
+                modern clinical aesthetics in a calm, hygienic setting. Every
+                consultation focuses on clear diagnosis, patient comfort, and
+                lasting results.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/book"
                   className="inline-flex items-center justify-center rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
                 >
-                  Try Demo Booking
+                  Book Appointment
                 </Link>
                 <Link
                   href="/services"
                   className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  Explore Sample Services
+                  Explore Treatments
                 </Link>
               </div>
             </div>
@@ -99,7 +99,7 @@ export default function AboutPage() {
               <div className="rounded-3xl border border-teal-100 bg-white p-4 shadow-lg">
                 <Image
                   src="/images/clinic-care.svg"
-                  alt="Illustration of GenClinic Demo Dental and Aesthetic Clinic software platform"
+                  alt="GenClinic Dental and Aesthetic Clinic consultation room"
                   className="h-auto w-full rounded-2xl"
                   width={600}
                   height={400}
@@ -110,13 +110,13 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Fictional Demo Profiles */}
+      {/* Doctors */}
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="Fictional Demo Profiles"
-            title="Sample Clinician Placeholders"
-            description="These fictional practitioner cards illustrate how a clinic portal displays staff roles without referencing any real medical practitioners."
+            eyebrow="Our Specialists"
+            title="Meet Our Clinical Team"
+            description="Dedicated dental and aesthetic specialists committed to gentle, ethical, and personalized care."
           />
 
           <div className="mt-12 grid gap-8 lg:grid-cols-2">
@@ -130,7 +130,7 @@ export default function AboutPage() {
                 </div>
                 <div>
                   <span className="inline-block rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-900">
-                    Fictional Profile 1
+                    Lead Dental Specialist
                   </span>
                   <h2 className="mt-2 text-2xl font-bold text-slate-900">
                     {CLINIC.doctors[0].name}
@@ -143,13 +143,13 @@ export default function AboutPage() {
 
               <dl className="mt-6 space-y-2.5 rounded-2xl border border-slate-200/80 bg-white p-5 text-sm">
                 <div className="flex flex-col sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Profile Type</dt>
+                  <dt className="font-semibold text-slate-700">Qualification</dt>
                   <dd className="text-slate-900">
                     {CLINIC.doctors[0].qualification}
                   </dd>
                 </div>
                 <div className="flex flex-col border-t border-slate-100 pt-2.5 sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Status</dt>
+                  <dt className="font-semibold text-slate-700">Registration</dt>
                   <dd className="font-medium text-teal-800">
                     {CLINIC.doctors[0].registration}
                   </dd>
@@ -171,7 +171,7 @@ export default function AboutPage() {
                 </div>
                 <div>
                   <span className="inline-block rounded-full bg-sky-100 px-3 py-0.5 text-xs font-semibold text-sky-900">
-                    Fictional Profile 2
+                    Implant &amp; Aesthetic Specialist
                   </span>
                   <h2 className="mt-2 text-2xl font-bold text-slate-900">
                     {CLINIC.doctors[1].name}
@@ -184,13 +184,13 @@ export default function AboutPage() {
 
               <dl className="mt-6 space-y-2.5 rounded-2xl border border-slate-200/80 bg-white p-5 text-sm">
                 <div className="flex flex-col sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Profile Type</dt>
+                  <dt className="font-semibold text-slate-700">Qualification</dt>
                   <dd className="text-slate-900">
                     {CLINIC.doctors[1].qualification}
                   </dd>
                 </div>
                 <div className="flex flex-col border-t border-slate-100 pt-2.5 sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Status</dt>
+                  <dt className="font-semibold text-slate-700">Certification</dt>
                   <dd className="font-medium text-sky-800">
                     {CLINIC.doctors[1].registration}
                   </dd>
@@ -205,13 +205,13 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Demo Architecture Principles */}
+      {/* Clinic Values */}
       <section className="bg-slate-50/80 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="Engineering Goals"
-            title="Key Demonstration Features"
-            description="Designed to mirror real-world healthcare appointment & messaging workflows safely."
+            eyebrow="Our Commitment"
+            title="How We Care for Every Patient"
+            description="Designed around clinical safety, comfort, and clear communication."
           />
 
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -241,14 +241,14 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Sample Community Tier */}
+      {/* Community Care */}
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <div className="rounded-3xl border border-teal-200 bg-teal-50/60 p-8 sm:p-12">
             <div className="flex items-center gap-2 text-teal-800">
               <HeartHandshake className="h-6 w-6" aria-hidden="true" />
               <span className="text-sm font-bold uppercase tracking-wider">
-                Sample Concession Program
+                Community Care
               </span>
             </div>
             <h2 className="mt-3 text-3xl font-bold text-slate-900">

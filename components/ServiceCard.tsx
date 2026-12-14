@@ -57,7 +57,7 @@ export function ServiceCard({ service, compact = false }: ServiceCardProps) {
               : "bg-sky-50 text-sky-800"
           }`}
         >
-          {isDental ? "Dental Sample" : "Aesthetic Sample"}
+          {isDental ? "Dental Care" : "Aesthetic Care"}
         </span>
       </div>
 
@@ -88,7 +88,7 @@ export function ServiceCard({ service, compact = false }: ServiceCardProps) {
           href="/book"
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
         >
-          <span>Try Demo Booking</span>
+          <span>Book Consultation</span>
           <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
         </Link>
       </div>

@@ -3,8 +3,8 @@ import Link from "next/link";
 import {
   CheckCircle2,
   Clock,
+  Mail,
   MapPin,
-  MessageCircle,
   Phone,
   ShieldCheck,
 } from "lucide-react";
@@ -13,13 +13,13 @@ import { BookingForm } from "@/components/BookingForm";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
-  title: "Demo Booking",
+  title: "Book Appointment",
   description:
-    "Submit a synthetic appointment request in the GenClinic educational software demonstration. No real medical appointments are booked.",
+    "Schedule your dental or aesthetic consultation online at GenClinic Dental & Aesthetic Clinic.",
   openGraph: {
-    title: `Demo Booking | ${CLINIC.name}`,
+    title: `Book Appointment | ${CLINIC.name}`,
     description:
-      "Test the GenClinic appointment request, simulated email acknowledgement, and admin WhatsApp confirmation flow.",
+      "Request your preferred appointment date and time slot online with email acknowledgement.",
   },
 };
 
@@ -28,9 +28,9 @@ export default function BookPage() {
     <section className="bg-gradient-to-b from-teal-50/80 to-white py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
-          eyebrow="Workflow Demonstration"
-          title="Demo Appointment Request"
-          description="Submit synthetic test inputs below to create a demo booking in Supabase, then confirm it in the admin dashboard to trigger a simulated WhatsApp confirmation."
+          eyebrow="Online Scheduling"
+          title="Book an Appointment"
+          description="Choose your preferred treatment, date, and time slot below. You will receive an email acknowledgement immediately and our clinic team will confirm your slot."
         />
 
         <div className="mt-12 grid gap-8 lg:grid-cols-12">
@@ -38,11 +38,11 @@ export default function BookPage() {
           <div className="lg:col-span-8">
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
               <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
-                Synthetic Demo Appointment Form
+                Patient Appointment Request
               </h2>
               <p className="mt-1.5 text-sm text-slate-600">
                 Fields marked with <span className="text-red-600">*</span> are
-                required. Do not submit real patient details.
+                required.
               </p>
 
               <div className="mt-8">
@@ -55,44 +55,40 @@ export default function BookPage() {
           <aside className="space-y-6 lg:col-span-4">
             <div className="rounded-3xl border border-teal-200 bg-teal-50/60 p-6 sm:p-7">
               <h2 className="text-lg font-bold text-slate-900">
-                After Submitting Your Demo Booking
+                Need Urgent Assistance?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                In demo mode, bookings remain <strong>pending</strong> until an
-                authenticated admin confirms them and dispatches a simulated
-                WhatsApp confirmation.
+                For same-day dental pain or urgent enquiries, please call our
+                clinic desk directly during working hours or send us an email.
               </p>
 
               <div className="mt-5 flex flex-col gap-3">
-                <Link
-                  href="/admin/bookings"
+                <a
+                  href={CLINIC.phoneHref}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800"
                 >
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>Open Admin Bookings</span>
-                </Link>
-                <Link
-                  href="/admin/conversations"
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                  <span>Call {CLINIC.phone}</span>
+                </a>
+                <a
+                  href={CLINIC.emailHref}
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-700 bg-white px-4 py-3 text-sm font-semibold text-teal-800 hover:bg-teal-50"
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Open WhatsApp Simulator</span>
-                </Link>
-                <button
-                  type="button"
-                  disabled
-                  title="External phone calls are disabled in educational demo mode"
-                  className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-500"
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Email Clinic</span>
+                </a>
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  <Phone className="h-4 w-4" aria-hidden="true" />
-                  <span>Call Disabled (Demo)</span>
-                </button>
+                  <span>General Enquiry Form</span>
+                </Link>
               </div>
             </div>
 
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
               <h3 className="text-base font-bold text-slate-900">
-                Fictional Demo Schedule &amp; Location
+                Clinic Hours &amp; Location
               </h3>
 
               <div className="mt-4 space-y-4 text-sm text-slate-700">
@@ -118,21 +114,21 @@ export default function BookPage() {
                     className="h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>No real emails or WhatsApp messages sent in mock mode</span>
+                  <span>Instant email acknowledgement on booking</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>Synthetic test records can be reset anytime in Admin</span>
+                  <span>No advance online payment required</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <ShieldCheck
                     className="h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>Protected by Supabase RLS &amp; server-side validation</span>
+                  <span>Your patient information is kept strictly private</span>
                 </li>
               </ul>
             </div>

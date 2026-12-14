@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CreditCard,
   HeartHandshake,
+  Phone,
   Smartphone,
   Wallet,
 } from "lucide-react";
@@ -14,36 +15,36 @@ import { CTASection } from "@/components/CTASection";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
-  title: "Sample Pricing",
+  title: "Pricing & Consultations",
   description:
-    "Illustrative pricing tiers used in the GenClinic educational software demonstration. No real transactions or medical consultations occur.",
+    "Transparent consultation fees and treatment pricing guidance at GenClinic Dental & Aesthetic Clinic.",
   openGraph: {
-    title: `Sample Pricing | ${CLINIC.name}`,
+    title: `Pricing & Consultations | ${CLINIC.name}`,
     description:
-      "Illustrative clinic pricing layout for demonstration purposes only.",
+      "Clear consultation fees, community concessions, and treatment cost guidance.",
   },
 };
 
 const TREATMENT_FACTORS = [
   {
-    title: "Sample Root Canal Category",
+    title: "Root Canal Treatment (RCT)",
     detail:
-      "Illustrative pricing factor comparing standard vs. laser-assisted workflow estimates.",
+      "Depends on the tooth position (anterior vs. molar), number of canals, and whether laser-assisted disinfection or a crown is required.",
   },
   {
-    title: "Sample Crowns & Restorations",
+    title: "Crowns & Restorations",
     detail:
-      "Illustrative material tier differences for demonstration quotes.",
+      "Varies by material choice such as PFM (porcelain-fused-to-metal), all-ceramic, or high-translucency zirconia.",
   },
   {
-    title: "Sample Implants & Orthodontics",
+    title: "Dental Implants & Orthodontics",
     detail:
-      "Demonstrates custom multi-visit treatment plan summaries.",
+      "Based on implant system, bone support, or aligner/braces duration—shared as a complete multi-visit plan before starting.",
   },
   {
-    title: "Sample Aesthetic Sessions",
+    title: "Skin & Hair Aesthetic Sessions",
     detail:
-      "Demonstrates session-based pricing estimates for skin & hair care demos.",
+      "Depends on skin/hair assessment and recommended number of sessions for HydraFacial, laser pigmentation, or PRP therapy.",
   },
 ];
 
@@ -53,27 +54,28 @@ export default function PricingPage() {
       <section className="bg-gradient-to-b from-teal-50/80 to-white py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="Illustrative Demo Tiers"
-            title="Sample Consultation & Treatment Pricing"
-            description="All figures shown below are fictional sample placeholders for educational UI demonstration."
+            eyebrow="Transparent Care"
+            title="Consultation & Treatment Pricing"
+            description="Clear, upfront guidance with no hidden charges. A written treatment estimate is always shared before any procedure begins."
           />
 
           {/* Main Pricing Cards */}
           <div className="mt-12 grid gap-8 lg:grid-cols-3">
-            {/* Community Sample Tier */}
+            {/* Community Care Tier */}
             <article className="flex flex-col rounded-3xl border border-teal-200 bg-teal-50/60 p-8 shadow-sm">
               <div className="flex items-center gap-2 text-teal-800">
                 <HeartHandshake className="h-5 w-5" aria-hidden="true" />
                 <span className="text-xs font-bold uppercase tracking-wider">
-                  Sample Tier 1
+                  Community Support
                 </span>
               </div>
               <h2 className="mt-3 text-2xl font-bold text-slate-900">
-                Community Demo Check-up
+                Community Care Check-up
               </h2>
-              <p className="mt-4 text-4xl font-extrabold text-teal-800">₹0 (Demo)</p>
+              <p className="mt-4 text-4xl font-extrabold text-teal-800">₹0</p>
               <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                Illustrative concession program categories:
+                Complimentary basic oral screening for eligible community
+                members:
               </p>
               <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
                 {CLINIC.communitySupport.groups.map((item) => (
@@ -88,20 +90,20 @@ export default function PricingPage() {
               </ul>
             </article>
 
-            {/* Standard Sample Visit */}
+            {/* Standard Consultation */}
             <article className="flex flex-col rounded-3xl border-2 border-teal-700 bg-white p-8 shadow-lg">
               <span className="inline-block w-fit rounded-full bg-teal-700 px-3 py-1 text-xs font-semibold text-white">
-                Sample Tier 2
+                Most Common
               </span>
               <h2 className="mt-4 text-2xl font-bold text-slate-900">
-                Sample Initial Consultation
+                Initial Specialist Consultation
               </h2>
               <p className="mt-4 text-4xl font-extrabold text-slate-900">
-                ₹200 (Demo)
+                ₹200
               </p>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Illustrative consultation fee used in the pricing FAQ and mock
-                WhatsApp enquiry simulator.
+                Comprehensive oral or skin/hair evaluation with our specialist
+                doctor and a personalized treatment plan.
               </p>
               <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
                 <li className="flex items-start gap-2.5">
@@ -109,21 +111,21 @@ export default function PricingPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>Sample clinician evaluation workflow</span>
+                  <span>One-on-one specialist examination</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2
                     className="mt-0.5 h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>Demonstrates transparent cost guidance UI</span>
+                  <span>Clear diagnosis &amp; upfront cost breakdown</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2
                     className="mt-0.5 h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>No real payments are processed</span>
+                  <span>Instant email booking confirmation</span>
                 </li>
               </ul>
 
@@ -133,35 +135,49 @@ export default function PricingPage() {
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800"
                 >
                   <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>Try Demo Booking</span>
+                  <span>Book Consultation</span>
                 </Link>
               </div>
             </article>
 
-            {/* Custom Sample Quote */}
+            {/* Custom Treatment Estimates */}
             <article className="flex flex-col rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
               <span className="inline-block w-fit rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-900">
-                Sample Tier 3
+                Personalized Plan
               </span>
               <h2 className="mt-4 text-2xl font-bold text-slate-900">
-                Sample Procedure Estimates
+                Procedure Estimates
               </h2>
               <p className="mt-4 text-2xl font-extrabold text-teal-800">
-                Demo Estimate Model
+                Tailored to Your Case
               </p>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Shows how multi-step treatments can be communicated clearly
-                without promising fixed prices prior to examination.
+                Every patient&apos;s clinical needs are unique. After your
+                evaluation, we provide an itemized estimate before any
+                procedure begins.
               </p>
 
               <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
                 <p className="font-semibold text-slate-900">
-                  Demo Contact Disabled
+                  Have a question about treatment costs?
                 </p>
                 <p className="mt-1">
-                  Use the synthetic Contact or Booking form to test enquiry
-                  recording in Supabase.
+                  Call our front desk at{" "}
+                  <a
+                    href={CLINIC.phoneHref}
+                    className="font-semibold text-teal-800 hover:underline"
+                  >
+                    {CLINIC.phone}
+                  </a>{" "}
+                  or send us a message on the Contact page.
                 </p>
+                <a
+                  href={CLINIC.phoneHref}
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:underline"
+                >
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Call {CLINIC.phone}</span>
+                </a>
               </div>
             </article>
           </div>
@@ -172,9 +188,9 @@ export default function PricingPage() {
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="Sample Breakdown"
-            title="Illustrative Cost Factors"
-            description="Sample descriptions for educational layout purposes."
+            eyebrow="Cost Breakdown"
+            title="What Determines Treatment Cost"
+            description="Key clinical factors we review with you during your consultation."
           />
 
           <div className="mt-10 grid gap-6 md:grid-cols-2">
@@ -193,53 +209,54 @@ export default function PricingPage() {
             ))}
           </div>
 
-          {/* Accepted Payments Placeholder */}
+          {/* Accepted Payments */}
           <div className="mt-12 rounded-3xl border border-slate-200 bg-slate-50 p-8">
             <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
               <div>
                 <h2 className="text-2xl font-bold text-slate-900">
-                  Illustrative Payment Icons
+                  Accepted Payment Methods
                 </h2>
                 <p className="mt-2 text-sm text-slate-600">
-                  No online payments or financial transactions are collected on
-                  this demo platform.
+                  Convenient payment options accepted at the clinic reception.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-3">
                 <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800">
                   <Wallet className="h-4 w-4 text-teal-700" aria-hidden="true" />
-                  <span>Cash (Sample)</span>
+                  <span>Cash</span>
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800">
                   <Smartphone
                     className="h-4 w-4 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>UPI (Sample)</span>
+                  <span>UPI / QR</span>
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800">
                   <CreditCard
                     className="h-4 w-4 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>Digital (Sample)</span>
+                  <span>Debit &amp; Credit Cards</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Disclaimer */}
+          {/* Clinical Note */}
           <div
             role="note"
-            className="mt-8 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 text-sm text-amber-950"
+            className="mt-8 flex items-start gap-3 rounded-2xl border border-teal-200 bg-teal-50/70 p-5 text-sm text-teal-950"
           >
             <AlertCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-amber-700"
+              className="mt-0.5 h-5 w-5 shrink-0 text-teal-700"
               aria-hidden="true"
             />
             <p>
-              <strong>Educational Demo Notice:</strong> {CLINIC.demoDisclaimer}
+              <strong>Note:</strong> Final treatment recommendations and exact
+              charges are confirmed by our specialist following clinical
+              examination and any required diagnostics.
             </p>
           </div>
         </div>

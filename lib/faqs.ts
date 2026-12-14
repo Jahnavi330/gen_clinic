@@ -6,39 +6,39 @@ export interface FAQItem {
 
 export const FAQS: FAQItem[] = [
   {
-    id: "demo-purpose",
-    question: "Is GenClinic a real dental or medical clinic?",
+    id: "clinic-overview",
+    question: "What services does GenClinic Dental & Aesthetic Clinic offer?",
     answer:
-      "No. GenClinic is an independent educational software demonstration. It is not affiliated with any real healthcare provider, and no real medical appointments or medical advice are offered here.",
+      "GenClinic provides comprehensive dental care—including painless root canal treatment, dental implants, crowns, braces, and smile designing—alongside clinical skin and hair aesthetic treatments such as HydraFacial, laser pigmentation care, and PRP hair restoration.",
   },
   {
     id: "location",
-    question: "What is the demonstration clinic address?",
+    question: "Where is the clinic located?",
     answer:
-      "100 Demo Innovation Park, Academic Campus Rd, Demo City 500000 (fictional demonstration address).",
+      "We are located at Plot 42, Road No. 12, Banjara Hills, Hyderabad, Telangana 500034.",
   },
   {
     id: "hours",
-    question: "What schedule does the demo use?",
+    question: "What are the clinic's working hours?",
     answer:
-      "Monday to Saturday, 9:00 AM–6:00 PM (Demo Schedule). Closed on Sundays for booking form date-validation testing.",
+      "We are open Monday to Saturday from 9:00 AM to 6:00 PM. The clinic is closed on Sundays.",
   },
   {
     id: "booking",
-    question: "How does the appointment booking & WhatsApp demo work?",
+    question: "How do I book an appointment and receive confirmation?",
     answer:
-      "Submit synthetic test data on the /book page, then sign in to the protected /admin dashboard to confirm the booking and test simulated WhatsApp confirmations and 24-hour reply windows.",
+      "Submit your preferred date, time slot, and treatment on our Book Appointment page. You will receive an email acknowledgement right away, and our clinic team will confirm your exact slot via email or phone.",
   },
   {
     id: "root-canal-pain",
-    question: "What sample treatments are listed in this demo?",
+    question: "Are root canal and dental implant procedures painful?",
     answer:
-      "Sample dental procedures (Root Canal, Dental Implants, Crowns, Braces) and sample aesthetic procedures (HydraFacial, Laser Skin Care, PRP Hair Therapy) are included for UI demonstration.",
+      "We use modern local anesthesia, rotary endodontics, and gentle techniques to keep root canal and implant procedures comfortable and virtually pain-free.",
   },
   {
-    id: "privacy",
-    question: "Should I enter real phone numbers or personal health data?",
+    id: "contact-clinic",
+    question: "How can I reach the clinic directly for urgent questions?",
     answer:
-      "No. Please use only synthetic test inputs (such as +91 9000000199 and demo@example.com) when testing this educational demonstration.",
+      "You can call us directly at +91 9701942835 during clinic hours or email us anytime at divyanallamolu896@gmail.com.",
   },
 ];

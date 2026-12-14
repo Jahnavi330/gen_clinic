@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { DemoDisclaimerBanner } from "@/components/DemoDisclaimerBanner";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { PublicOnly } from "@/components/PublicOnly";
-import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { CLINIC } from "@/lib/clinic";
 import { ALL_SERVICES } from "@/lib/services";
 import "./globals.css";
@@ -17,33 +15,41 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   metadataBase: new URL(CLINIC.siteUrl),
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.ico",
+  },
   title: {
-    default: `${CLINIC.name} | Educational Software Demonstration`,
+    default: `${CLINIC.name} | ${CLINIC.alternateName}`,
     template: `%s | ${CLINIC.name}`,
   },
   description:
-    "GenClinic Demo Dental & Aesthetic Clinic — An independent educational Next.js, Supabase, Email & WhatsApp Cloud API workflow demonstration. Not affiliated with any real healthcare provider.",
+    "GenClinic Dental & Aesthetic Clinic — Modern dental care, painless root canals, dental implants, smile designing, and clinical skin & hair aesthetics in Hyderabad.",
   keywords: [
-    "GenClinic Demo Dental & Aesthetic Clinic",
-    "Dental Clinic Software Demo",
-    "Next.js Appointment Booking Demo",
-    "WhatsApp Cloud API Demo",
-    "Supabase Healthcare CRM Demo",
+    "GenClinic Dental & Aesthetic Clinic",
+    "Dental Clinic Hyderabad",
+    "Painless Root Canal",
+    "Dental Implants",
+    "Skin & Aesthetic Clinic",
+    "Book Dental Appointment",
   ],
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: CLINIC.siteUrl,
     siteName: CLINIC.name,
-    title: `${CLINIC.name} | Educational Software Demonstration`,
+    title: `${CLINIC.name} | ${CLINIC.alternateName}`,
     description:
-      "Educational dental & aesthetic clinic automation demo featuring appointment booking, admin CRM, and simulated WhatsApp messaging.",
+      "Comprehensive dental care and clinical skin & hair aesthetics. Book your appointment online with instant email confirmation.",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${CLINIC.name} | Educational Software Demonstration`,
+    title: `${CLINIC.name} | ${CLINIC.alternateName}`,
     description:
-      "Educational dental & aesthetic clinic automation demo featuring appointment booking, admin CRM, and simulated WhatsApp messaging.",
+      "Comprehensive dental care and clinical skin & hair aesthetics. Book your appointment online.",
   },
 };
 
@@ -54,19 +60,25 @@ export default function RootLayout({
 }>) {
   const structuredData = {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "MedicalClinic",
     name: CLINIC.name,
     alternateName: CLINIC.alternateName,
-    description: CLINIC.demoDisclaimer,
+    description:
+      "Comprehensive dental care and clinical skin & hair aesthetic treatments.",
     url: CLINIC.siteUrl,
-    applicationCategory: "EducationalApplication",
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "INR",
+    telephone: CLINIC.phone,
+    email: CLINIC.email,
+    openingHours: CLINIC.hours.schemaSpec,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: CLINIC.address.street,
+      addressLocality: CLINIC.address.locality,
+      addressRegion: CLINIC.address.state,
+      postalCode: CLINIC.address.postalCode,
+      addressCountry: CLINIC.address.country,
     },
-    about: ALL_SERVICES.map((service) => ({
-      "@type": "Thing",
+    availableService: ALL_SERVICES.map((service) => ({
+      "@type": "MedicalProcedure",
       name: service.name,
       description: service.shortDescription,
     })),
@@ -79,7 +91,6 @@ export default function RootLayout({
           Skip to main content
         </a>
         <PublicOnly>
-          <DemoDisclaimerBanner />
           <Navbar />
         </PublicOnly>
         <main id="main-content" className="flex-1">
@@ -87,7 +98,6 @@ export default function RootLayout({
         </main>
         <PublicOnly>
           <Footer />
-          <WhatsAppButton />
         </PublicOnly>
         <script
           type="application/ld+json"

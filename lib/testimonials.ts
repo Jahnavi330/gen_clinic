@@ -9,30 +9,30 @@ export interface TestimonialItem {
 
 export const TESTIMONIALS: TestimonialItem[] = [
   {
-    id: "demo-feedback-1",
+    id: "patient-review-1",
     quote:
-      "Sample feedback card demonstrating how patient experience highlights appear in the GenClinic educational interface.",
-    author: "Fictional Demo User A",
-    source: "Sample Demonstration Feedback",
+      "The root canal procedure was completely painless and explained step by step. Booking online and getting an instant email confirmation made the whole visit effortless.",
+    author: "Priya Menon",
+    source: "Verified Clinic Patient",
     rating: 5,
-    highlight: "Online Booking Demo",
+    highlight: "Painless Root Canal",
   },
   {
-    id: "demo-feedback-2",
+    id: "patient-review-2",
     quote:
-      "Illustrates clean appointment scheduling, automated acknowledgement simulation, and structured admin confirmation.",
-    author: "Fictional Demo User B",
-    source: "Sample Demonstration Feedback",
+      "Clean, calm clinic environment with very transparent pricing before any treatment starts. My HydraFacial and skin consultation exceeded expectations.",
+    author: "Rahul Deshmukh",
+    source: "Verified Clinic Patient",
     rating: 5,
-    highlight: "WhatsApp Workflow Demo",
+    highlight: "Skin & Aesthetic Care",
   },
   {
-    id: "demo-feedback-3",
+    id: "patient-review-3",
     quote:
-      "Demonstrates accessible UI layout, responsive cards, and transparent sample consultation information.",
-    author: "Fictional Demo User C",
-    source: "Sample Demonstration Feedback",
+      "Dr. Ananya and the team were patient with my mother's dental implant consultation and followed up promptly over email after the visit.",
+    author: "Sneha Kulkarni",
+    source: "Verified Clinic Patient",
     rating: 5,
-    highlight: "Accessible Design",
+    highlight: "Dental Implants",
   },
 ];

@@ -1,25 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  Clock,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Phone,
-  ShieldCheck,
-} from "lucide-react";
+import { CalendarCheck, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ContactForm } from "@/components/ContactForm";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
-  title: "Demo Contact",
+  title: "Contact Us",
   description:
-    "Test the GenClinic Demo contact form using synthetic data. External phone, email, and live WhatsApp links are disabled in demo mode.",
+    "Contact GenClinic Dental & Aesthetic Clinic by phone (+91 9701942835), email (divyanallamolu896@gmail.com), or online enquiry form.",
   openGraph: {
-    title: `Demo Contact | ${CLINIC.name}`,
+    title: `Contact Us | ${CLINIC.name}`,
     description:
-      "Educational demonstration contact form with Supabase persistence and simulated email tracking.",
+      "Get in touch with GenClinic Dental & Aesthetic Clinic for appointments, treatment questions, or directions.",
   },
 };
 
@@ -28,17 +21,17 @@ export default function ContactPage() {
     <section className="bg-gradient-to-b from-teal-50/70 to-white py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
-          eyebrow="Demo Enquiry Form"
+          eyebrow="Get In Touch"
           title={`Contact ${CLINIC.shortName}`}
-          description="Submit synthetic test data below to demonstrate message persistence and simulated email tracking. Do not enter real personal details."
+          description="Have a question about a dental or aesthetic treatment? Call us, email us, or send a message below."
         />
 
         <div className="mt-12 grid gap-8 lg:grid-cols-12">
-          {/* Left: Fictional Demo Details */}
+          {/* Left: Clinic Contact Details */}
           <div className="space-y-6 lg:col-span-5">
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-bold text-slate-900">
-                Fictional Demo Information
+                Clinic Information
               </h2>
               <p className="mt-1 text-sm font-medium text-teal-700">
                 {CLINIC.alternateName}
@@ -51,9 +44,7 @@ export default function ContactPage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="font-semibold text-slate-900">
-                      Fictional Address
-                    </dt>
+                    <dt className="font-semibold text-slate-900">Address</dt>
                     <dd className="mt-0.5 leading-relaxed">
                       {CLINIC.address.full}
                     </dd>
@@ -66,30 +57,14 @@ export default function ContactPage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="font-semibold text-slate-900">
-                      Synthetic Phone
-                    </dt>
-                    <dd className="mt-0.5 text-slate-500">
-                      {CLINIC.phone} (External calling disabled in demo mode)
-                    </dd>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5">
-                  <MessageCircle
-                    className="mt-0.5 h-5 w-5 shrink-0 text-teal-700"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <dt className="font-semibold text-slate-900">WhatsApp</dt>
-                    <dd className="mt-0.5 text-slate-500">
-                      External WhatsApp links disabled — simulated inside{" "}
-                      <Link
-                        href="/admin/conversations"
+                    <dt className="font-semibold text-slate-900">Phone</dt>
+                    <dd className="mt-0.5">
+                      <a
+                        href={CLINIC.phoneHref}
                         className="font-semibold text-teal-800 hover:underline"
                       >
-                        Admin Inbox
-                      </Link>
+                        {CLINIC.phone}
+                      </a>
                     </dd>
                   </div>
                 </div>
@@ -100,11 +75,14 @@ export default function ContactPage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="font-semibold text-slate-900">
-                      Synthetic Email
-                    </dt>
-                    <dd className="mt-0.5 break-all text-slate-500">
-                      {CLINIC.email}
+                    <dt className="font-semibold text-slate-900">Email</dt>
+                    <dd className="mt-0.5 break-all">
+                      <a
+                        href={CLINIC.emailHref}
+                        className="font-semibold text-teal-800 hover:underline"
+                      >
+                        {CLINIC.email}
+                      </a>
                     </dd>
                   </div>
                 </div>
@@ -116,7 +94,7 @@ export default function ContactPage() {
                   />
                   <div>
                     <dt className="font-semibold text-slate-900">
-                      Demo Schedule
+                      Working Hours
                     </dt>
                     <dd className="mt-0.5">{CLINIC.hours.summary}</dd>
                   </div>
@@ -125,39 +103,33 @@ export default function ContactPage() {
             </div>
 
             <div className="rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50 to-sky-50 p-6 shadow-sm sm:p-8">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-teal-200">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Admin Simulator</span>
-              </span>
-
-              <h3 className="mt-4 text-lg font-bold text-slate-900">
-                Testing the WhatsApp Inbox?
+              <h3 className="text-lg font-bold text-slate-900">
+                Ready to Schedule a Visit?
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                Sign in to the protected admin dashboard to seed demo scenarios,
-                confirm appointments, and simulate inbound patient WhatsApp
-                replies.
+                Book your preferred date and time slot directly online and
+                receive an automated email acknowledgement.
               </p>
 
               <Link
-                href="/admin/conversations"
+                href="/book"
                 className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800"
               >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Open Admin Conversations</span>
+                <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Book Appointment Online</span>
               </Link>
             </div>
           </div>
 
-          {/* Right: Synthetic Contact Form */}
+          {/* Right: Contact Form */}
           <div className="lg:col-span-7">
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
               <h2 className="text-2xl font-bold text-slate-900">
-                Send a Demo Message
+                Send Us a Message
               </h2>
               <p className="mt-2 text-sm text-slate-600">
-                Use the &ldquo;Fill Synthetic Demo Data&rdquo; button below to
-                populate safe test inputs.
+                Fill out the form below and our clinic desk will reply to your
+                email or phone number.
               </p>
 
               <div className="mt-8">

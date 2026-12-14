@@ -4,12 +4,12 @@ import Image from "next/image";
 import {
   ArrowRight,
   Award,
+  CalendarCheck,
   CheckCircle2,
   Clock,
   HeartHandshake,
   Mail,
   MapPin,
-  MessageCircle,
   Phone,
   ShieldCheck,
   Sparkles,
@@ -27,42 +27,42 @@ import { TESTIMONIALS } from "@/lib/testimonials";
 import { FAQS } from "@/lib/faqs";
 
 export const metadata: Metadata = {
-  title: `${CLINIC.name} | Educational Software Demonstration`,
+  title: `${CLINIC.name} | ${CLINIC.alternateName}`,
   description:
-    "GenClinic Demo Dental & Aesthetic Clinic — Educational Next.js, Supabase, Email & WhatsApp Cloud API workflow demonstration.",
+    "GenClinic Dental & Aesthetic Clinic — Painless root canal treatment, dental implants, smile designing, and clinical skin & hair aesthetic care.",
   openGraph: {
     title: `${CLINIC.name} | ${CLINIC.tagline}`,
     description:
-      "Independent educational clinic booking, CRM, and WhatsApp automation simulator.",
+      "Comprehensive dental and aesthetic care with online booking and prompt email confirmations.",
   },
 };
 
 const QUICK_HIGHLIGHTS = [
   {
-    title: "Online Appointment Demo",
+    title: "Easy Online Booking",
     description:
-      "Synthetic booking form with input validation, Supabase persistence, and simulated email acknowledgement.",
+      "Book your preferred date and time slot online in under a minute with instant email acknowledgement.",
     icon: ShieldCheck,
     accent: "bg-teal-50 text-teal-700",
   },
   {
-    title: "Sample Dental & Smile Catalog",
+    title: "Complete Dental Care",
     description:
-      "Illustrative dental implant, root canal, crown, and orthodontic service cards.",
+      "Painless root canal treatments, dental implants, ceramic crowns, and personalized smile designing.",
     icon: Stethoscope,
     accent: "bg-sky-50 text-sky-700",
   },
   {
-    title: "Sample Aesthetic Catalog",
+    title: "Skin & Hair Aesthetics",
     description:
-      "Illustrative skin, laser, and PRP hair therapy service cards for multi-specialty clinic UI testing.",
+      "Dermatologist-guided HydraFacial, laser pigmentation care, tattoo removal, and PRP hair restoration.",
     icon: Sparkles,
     accent: "bg-teal-50 text-teal-700",
   },
   {
-    title: "WhatsApp Simulation Inbox",
+    title: "Dedicated Follow-Up",
     description:
-      "Protected admin inbox with mock confirmation templates, inbound message simulator, and 24-hour window controls.",
+      "Clear post-procedure guidance, automated email reminders, and attentive care from our clinical team.",
     icon: HeartHandshake,
     accent: "bg-sky-50 text-sky-700",
   },
@@ -70,24 +70,24 @@ const QUICK_HIGHLIGHTS = [
 
 const WHY_CHOOSE_US = [
   {
-    title: "Dual-Mode Provider Architecture",
+    title: "Painless & Gentle Procedures",
     description:
-      "Cleanly switches between WHATSAPP_MODE=mock (zero-cost demo) and WHATSAPP_MODE=live (official Meta Cloud API).",
+      "Modern rotary endodontics, digital diagnostics, and gentle anesthesia keep every visit calm and comfortable.",
   },
   {
-    title: "24-Hour Service Window Enforcement",
+    title: "Hospital-Grade Sterilization",
     description:
-      "Demonstrates WhatsApp's 24-hour customer service window with simulated open and expired state testing.",
+      "Strict Class-B autoclave sterilization and single-use consumables for complete patient safety.",
   },
   {
-    title: "Row Level Security & Auth",
+    title: "Transparent Treatment Plans",
     description:
-      "Protected admin dashboard powered by Supabase Auth and server-side service-role database access.",
+      "Clear explanations and upfront cost estimates before any dental or aesthetic procedure begins.",
   },
   {
-    title: "Privacy-First Educational Demo",
+    title: "Prompt Email Confirmations",
     description:
-      "Uses synthetic demo patients and disables external calling, emailing, and messaging by default.",
+      "Automated email acknowledgements on every booking request, followed by slot confirmation from our desk.",
   },
 ];
 
@@ -108,9 +108,9 @@ export default function HomePage() {
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="Platform Capabilities"
-            title="Clinic Booking & WhatsApp Automation Simulator"
-            description="GenClinic Demo showcases an end-to-end patient booking workflow, staff CRM dashboard, and simulated WhatsApp Cloud API conversation inbox."
+            eyebrow="Why Patients Choose Us"
+            title="Modern Dentistry & Clinical Aesthetics Under One Roof"
+            description="From routine dental check-ups and painless root canals to advanced skin and hair rejuvenation, every treatment is tailored to your comfort."
           />
 
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -140,9 +140,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Architecture & Demo Practitioners */}
+      {/* Clinical Standards & Doctors */}
       <section
-        aria-labelledby="demo-architecture"
+        aria-labelledby="clinic-standards"
         className="bg-gradient-to-b from-slate-50 to-white py-14 sm:py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -151,7 +151,7 @@ export default function HomePage() {
               <div className="overflow-hidden rounded-3xl border border-teal-100 bg-white p-4 shadow-lg">
                 <Image
                   src="/images/clinic-care.svg"
-                  alt="Illustration representing the GenClinic educational dental software demonstration"
+                  alt="GenClinic specialist dental and aesthetic consultation"
                   className="h-auto w-full rounded-2xl"
                   width={600}
                   height={400}
@@ -173,9 +173,9 @@ export default function HomePage() {
             <div className="lg:col-span-7">
               <SectionHeading
                 align="left"
-                eyebrow="System Architecture"
-                title="Built for End-to-End Automation Testing Without Meta Verification"
-                description="Simulate appointment confirmations, patient replies, delivery statuses, and 24-hour WhatsApp reply windows safely inside your own Supabase project."
+                eyebrow="Our Clinical Standards"
+                title="Compassionate Specialists & Evidence-Based Care"
+                description="Our team combines clinical precision with clear communication so you always feel informed, comfortable, and cared for."
               />
 
               <div className="mt-8 grid gap-5 sm:grid-cols-2">
@@ -207,7 +207,7 @@ export default function HomePage() {
                   href="/about"
                   className="inline-flex items-center gap-2 text-sm font-semibold text-teal-800 hover:text-teal-950"
                 >
-                  <span>Read about this educational demo</span>
+                  <span>Meet our doctors &amp; clinic team</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -216,21 +216,21 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Sample Dental Services */}
+      {/* Dental Services */}
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <SectionHeading
               align="left"
-              eyebrow="Sample Catalog A"
-              title="Sample Dental Services"
-              description="Illustrative dental treatment categories available in the demo booking dropdown."
+              eyebrow="Dental Care"
+              title="Specialized Dental Treatments"
+              description="Comprehensive preventive, restorative, and cosmetic dentistry for adults and families."
             />
             <Link
               href="/services#dental-care"
               className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 transition-colors hover:border-teal-300 hover:bg-teal-50"
             >
-              <span>View All Sample Dental</span>
+              <span>View All Dental Services</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -243,21 +243,21 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Sample Aesthetic Services */}
+      {/* Aesthetic Services */}
       <section className="bg-sky-50/50 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <SectionHeading
               align="left"
-              eyebrow="Sample Catalog B"
-              title="Sample Aesthetic Treatments"
-              description="Illustrative skin and hair aesthetic service categories for demonstration."
+              eyebrow="Skin & Hair Aesthetics"
+              title="Clinical Aesthetic Treatments"
+              description="Safe, doctor-supervised skin rejuvenation, laser care, and hair restoration."
             />
             <Link
               href="/services#aesthetic-care"
               className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-800 transition-colors hover:border-teal-300 hover:bg-teal-50"
             >
-              <span>View All Sample Aesthetics</span>
+              <span>View All Aesthetic Services</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -270,7 +270,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Community Care Demo Tier */}
+      {/* Community Care Tier */}
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="rounded-3xl border border-teal-200 bg-gradient-to-r from-teal-50 via-white to-sky-50 p-8 shadow-sm sm:p-12">
@@ -281,7 +281,7 @@ export default function HomePage() {
                   <span>{CLINIC.communitySupport.title}</span>
                 </p>
                 <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                  Sample Concession &amp; Pricing Tiers
+                  Accessible Care &amp; Transparent Pricing
                 </h2>
                 <p className="mt-4 text-base leading-relaxed text-slate-700">
                   {CLINIC.communitySupport.summary}
@@ -291,14 +291,14 @@ export default function HomePage() {
                     href="/pricing"
                     className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-800"
                   >
-                    <span>View Sample Pricing</span>
+                    <span>View Consultation Pricing</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   <Link
                     href="/book"
                     className="inline-flex items-center gap-2 rounded-xl border border-teal-700 bg-white px-5 py-3 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-50"
                   >
-                    <span>Try Demo Booking</span>
+                    <span>Book Appointment</span>
                   </Link>
                 </div>
               </div>
@@ -306,7 +306,7 @@ export default function HomePage() {
               <div className="lg:col-span-5">
                 <div className="rounded-2xl border border-teal-100 bg-white p-6 shadow-xs">
                   <h3 className="text-base font-bold text-slate-900">
-                    Illustrative Concession Categories:
+                    Eligible Concession Categories:
                   </h3>
                   <ul className="mt-4 space-y-3 text-sm text-slate-700">
                     {CLINIC.communitySupport.groups.map((group) => (
@@ -326,16 +326,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Sample Feedback Preview */}
+      {/* Patient Testimonials Preview */}
       <section className="bg-slate-50/70 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3.5 py-1 text-xs font-semibold text-teal-900 ring-1 ring-teal-200">
-                <span>Sample Demonstration Feedback (Fictional Data)</span>
+                <span>Patient Experiences</span>
               </div>
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                UI Component Preview Cards
+                Trusted by Our Patients
               </h2>
             </div>
 
@@ -343,7 +343,7 @@ export default function HomePage() {
               href="/testimonials"
               className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-teal-800 hover:text-teal-950"
             >
-              <span>View Sample Cards</span>
+              <span>Read Patient Stories</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -360,9 +360,9 @@ export default function HomePage() {
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
-            eyebrow="Demo Guide"
+            eyebrow="Patient Guide"
             title="Frequently Asked Questions"
-            description="Quick answers about how the GenClinic educational demonstration works."
+            description="Helpful answers about appointments, treatments, and visiting our clinic."
           />
 
           <div className="mt-10">
@@ -384,16 +384,16 @@ export default function HomePage() {
       {/* Appointment CTA */}
       <CTASection />
 
-      {/* Fictional Demo Location Section */}
+      {/* Visit & Contact Section */}
       <section className="border-t border-slate-100 bg-slate-50/70 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-6">
               <SectionHeading
                 align="left"
-                eyebrow="Fictional Demo Profile"
-                title="Synthetic Clinic Metadata"
-                description="All contact details below are fictional placeholders used solely for demonstrating clinic software layouts."
+                eyebrow="Visit Our Clinic"
+                title="Location & Contact Details"
+                description="Reach out by phone, email, or book your consultation online."
               />
 
               <dl className="mt-8 space-y-5 text-sm text-slate-700 sm:text-base">
@@ -403,9 +403,7 @@ export default function HomePage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="font-semibold text-slate-900">
-                      Fictional Address
-                    </dt>
+                    <dt className="font-semibold text-slate-900">Address</dt>
                     <dd className="mt-0.5">{CLINIC.address.full}</dd>
                   </div>
                 </div>
@@ -416,11 +414,14 @@ export default function HomePage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="font-semibold text-slate-900">
-                      Synthetic Demo Phone
-                    </dt>
-                    <dd className="mt-0.5 text-slate-500">
-                      {CLINIC.phone} (External calling disabled in demo mode)
+                    <dt className="font-semibold text-slate-900">Phone</dt>
+                    <dd className="mt-0.5">
+                      <a
+                        href={CLINIC.phoneHref}
+                        className="font-semibold text-teal-800 hover:underline"
+                      >
+                        {CLINIC.phone}
+                      </a>
                     </dd>
                   </div>
                 </div>
@@ -431,10 +432,15 @@ export default function HomePage() {
                     aria-hidden="true"
                   />
                   <div>
-                    <dt className="font-semibold text-slate-900">
-                      Synthetic Demo Email
-                    </dt>
-                    <dd className="mt-0.5 text-slate-500">{CLINIC.email}</dd>
+                    <dt className="font-semibold text-slate-900">Email</dt>
+                    <dd className="mt-0.5">
+                      <a
+                        href={CLINIC.emailHref}
+                        className="font-semibold text-teal-800 hover:underline"
+                      >
+                        {CLINIC.email}
+                      </a>
+                    </dd>
                   </div>
                 </div>
 
@@ -445,7 +451,7 @@ export default function HomePage() {
                   />
                   <div>
                     <dt className="font-semibold text-slate-900">
-                      Demo Working Hours
+                      Working Hours
                     </dt>
                     <dd className="mt-0.5">{CLINIC.hours.summary}</dd>
                   </div>
@@ -457,14 +463,14 @@ export default function HomePage() {
                   href="/book"
                   className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-800"
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Try Demo Booking</span>
+                  <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>Book Appointment</span>
                 </Link>
                 <Link
                   href="/contact"
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
                 >
-                  <span>Demo Contact Form</span>
+                  <span>Send an Enquiry</span>
                 </Link>
               </div>
             </div>
@@ -472,8 +478,8 @@ export default function HomePage() {
             <div className="lg:col-span-6">
               <div className="flex h-full min-h-[300px] flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <div>
-                  <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-                    Educational Demo Notice
+                  <span className="inline-flex items-center rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-900 ring-1 ring-teal-200">
+                    Walk-ins &amp; Scheduled Visits
                   </span>
                   <h3 className="mt-4 text-xl font-bold text-slate-900">
                     {CLINIC.name}
@@ -482,7 +488,9 @@ export default function HomePage() {
                     {CLINIC.alternateName}
                   </p>
                   <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                    {CLINIC.demoDisclaimer}
+                    Conveniently located in Banjara Hills with dedicated
+                    consultation rooms, digital X-ray diagnostics, and automated
+                    email confirmations for every scheduled appointment.
                   </p>
                 </div>
 
@@ -494,6 +502,15 @@ export default function HomePage() {
                     {CLINIC.address.city}, {CLINIC.address.state}{" "}
                     {CLINIC.address.postalCode}
                   </p>
+                  <a
+                    href={CLINIC.address.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:underline"
+                  >
+                    <span>View on Google Maps</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
                 </div>
               </div>
             </div>

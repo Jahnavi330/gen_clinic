@@ -3,8 +3,6 @@ import { jsonWithSession, requireAdminApi } from "@/lib/supabase/admin-api";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { BookingRecord } from "@/lib/types/database";
 import { INPUT_LIMITS, isValidUuid, sanitizeText } from "@/lib/validation";
-import { getWhatsAppMode } from "@/lib/whatsapp/provider";
-import { sendBookingConfirmationWhatsApp } from "@/lib/whatsapp/service";
 
 export async function POST(
   request: Request,
@@ -14,7 +12,7 @@ export async function POST(
   if (!auth.ok) return auth.response;
 
   const ip = getClientIp(request);
-  const rate = checkRateLimit(`wa-confirm:${auth.user.id}:${ip}`, 20, 60_000);
+  const rate = checkRateLimit(`booking-confirm:${auth.user.id}:${ip}`, 20, 60_000);
   if (!rate.allowed) {
     return jsonWithSession(
       {
@@ -52,7 +50,6 @@ export async function POST(
 
     const supabase = createServerSupabaseClient();
 
-    // Prevent accidental duplicate confirmations
     const { data: existingBooking, error: fetchErr } = await supabase
       .from("bookings")
       .select("*")
@@ -68,31 +65,14 @@ export async function POST(
     }
 
     const existing = existingBooking as BookingRecord;
-    const alreadySentWa = ["queued", "sent", "delivered", "read"].includes(
-      existing.whatsapp_confirmation_status ?? ""
-    );
-    if (existing.status === "confirmed" && alreadySentWa) {
+    if (existing.status === "confirmed") {
       return jsonWithSession(
         {
           success: false,
-          message:
-            "This booking is already confirmed and a WhatsApp confirmation was already sent. Use Resend WhatsApp Confirmation if intentional.",
+          message: "This booking is already confirmed.",
         },
         auth.refreshedSession,
         409
-      );
-    }
-
-    const mode = getWhatsAppMode();
-    if (mode === "live" && existing.is_simulated) {
-      return jsonWithSession(
-        {
-          success: false,
-          message:
-            "Simulated demo bookings cannot be confirmed through the live WhatsApp provider.",
-        },
-        auth.refreshedSession,
-        403
       );
     }
 
@@ -103,9 +83,6 @@ export async function POST(
       status: "confirmed",
       confirmed_at: nowIso,
       confirmed_by: adminIdentity,
-      whatsapp_confirmation_status: "queued",
-      whatsapp_confirmation_error: null,
-      message_provider: mode,
       updated_at: nowIso,
     };
 
@@ -133,29 +110,10 @@ export async function POST(
       );
     }
 
-    // Dispatch via active provider (mock or live)
-    const waResult = await sendBookingConfirmationWhatsApp({
-      supabase,
-      booking: confirmedBooking as BookingRecord,
-      adminEmail: adminIdentity,
-    });
-
     return jsonWithSession(
       {
         success: true,
-        data: waResult.booking,
-        whatsapp: {
-          sent: waResult.ok,
-          status: waResult.status,
-          messageId: waResult.messageId,
-          provider: waResult.provider,
-          isSimulated: waResult.isSimulated,
-          warning: waResult.ok
-            ? null
-            : waResult.error ||
-              "Booking confirmed, but WhatsApp confirmation could not be sent.",
-        },
-        messageRecord: waResult.messageRecord,
+        data: confirmedBooking,
       },
       auth.refreshedSession
     );

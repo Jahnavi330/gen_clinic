@@ -7,13 +7,6 @@ import {
   isValidUuid,
   sanitizeText,
 } from "@/lib/validation";
-import { getWhatsAppMode } from "@/lib/whatsapp/provider";
-import {
-  computeWindowState,
-  getDemoWindowOverride,
-  getLatestInboundInfoForPhone,
-} from "@/lib/whatsapp/service";
-import { getPhoneMatchCandidates } from "@/lib/whatsapp/phone";
 
 export async function GET(
   request: Request,
@@ -47,45 +40,10 @@ export async function GET(
       );
     }
 
-    const phoneCandidates = getPhoneMatchCandidates(booking.phone);
-    const mode = getWhatsAppMode();
-
-    const [{ data: messages, error: msgError }, inboundInfo, demoOverride] =
-      await Promise.all([
-        supabase
-          .from("whatsapp_messages")
-          .select("*")
-          .or(
-            phoneCandidates.length > 0
-              ? `booking_id.eq.${booking.id},patient_phone.in.(${phoneCandidates
-                  .map((p) => `"${p.replace(/"/g, "")}"`)
-                  .join(",")})`
-              : `booking_id.eq.${booking.id}`
-          )
-          .order("created_at", { ascending: true }),
-        getLatestInboundInfoForPhone(supabase, booking.phone),
-        getDemoWindowOverride(supabase, booking.phone),
-      ]);
-
-    if (msgError) {
-      console.error("[Admin Booking GET messages Error]", msgError);
-    }
-
-    const windowState = computeWindowState({
-      lastInboundAt: inboundInfo.lastInboundAt,
-      mode,
-      demoOverride,
-      hasLiveMessages: inboundInfo.hasLiveMessages,
-    });
-
     return jsonWithSession(
       {
         success: true,
         data: booking,
-        messages: messages ?? [],
-        whatsappMode: mode,
-        windowOpen: windowState.windowOpen,
-        windowExpiresAt: windowState.windowExpiresAt,
       },
       auth.refreshedSession
     );

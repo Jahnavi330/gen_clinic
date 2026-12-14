@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, Phone, ShieldCheck } from "lucide-react";
+import { CalendarCheck, Mail, Phone } from "lucide-react";
 import { CLINIC } from "@/lib/clinic";
 
 interface CTASectionProps {
@@ -8,12 +8,12 @@ interface CTASectionProps {
 }
 
 export function CTASection({
-  title = "Explore the GenClinic Appointment & WhatsApp Demo",
-  description = "Submit a synthetic test booking or sign in to the protected admin dashboard to test simulated WhatsApp confirmations, 24-hour reply windows, and delivery status updates.",
+  title = "Book Your Dental or Aesthetic Consultation Today",
+  description = "Schedule your visit online in under a minute and receive an immediate email acknowledgement from our clinic team.",
 }: CTASectionProps) {
   return (
     <section
-      aria-label="Demo workflow call to action"
+      aria-label="Appointment call to action"
       className="py-14 sm:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -46,26 +46,24 @@ export function CTASection({
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-teal-900 shadow-sm transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-teal-800"
               >
                 <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Demo Booking Form</span>
+                <span>Book Appointment</span>
               </Link>
 
-              <Link
-                href="/admin/conversations"
+              <a
+                href={CLINIC.phoneHref}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200/50 bg-teal-900/40 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-teal-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-teal-800"
               >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Admin Simulator</span>
-              </Link>
-
-              <button
-                type="button"
-                disabled
-                title="External phone calls are disabled in educational demo mode"
-                className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white/70"
-              >
                 <Phone className="h-4 w-4" aria-hidden="true" />
-                <span>{CLINIC.phone} (Demo)</span>
-              </button>
+                <span>Call {CLINIC.phone}</span>
+              </a>
+
+              <a
+                href={CLINIC.emailHref}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                <span>Email Clinic</span>
+              </a>
             </div>
           </div>
         </div>

@@ -1,22 +1,16 @@
 import Link from "next/link";
-import {
-  Clock,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Phone,
-} from "lucide-react";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { CLINIC } from "@/lib/clinic";
 
 const QUICK_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/about", label: "About Demo" },
-  { href: "/services", label: "Sample Services" },
-  { href: "/pricing", label: "Sample Pricing" },
-  { href: "/testimonials", label: "Sample Feedback" },
+  { href: "/about", label: "About Us" },
+  { href: "/services", label: "Services" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/testimonials", label: "Patient Stories" },
   { href: "/faq", label: "FAQ" },
-  { href: "/contact", label: "Demo Contact" },
-  { href: "/book", label: "Demo Booking" },
+  { href: "/contact", label: "Contact Us" },
+  { href: "/book", label: "Book Appointment" },
 ];
 
 const FEATURED_SERVICES = [
@@ -37,7 +31,7 @@ export function Footer() {
     <footer className="border-t border-slate-200 bg-slate-900 text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
-          {/* Clinic Demo Info */}
+          {/* Clinic Info */}
           <div>
             <Link
               href="/"
@@ -49,7 +43,8 @@ export function Footer() {
               {CLINIC.alternateName}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-slate-400">
-              {CLINIC.demoDisclaimer}
+              Dedicated to gentle, modern dentistry and personalized skin &amp;
+              hair aesthetic treatments in a calm, hygienic clinical setting.
             </p>
           </div>
 
@@ -72,10 +67,10 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Sample Services */}
+          {/* Treatments */}
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Sample Services
+              Our Treatments
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm">
               {FEATURED_SERVICES.map((service) => (
@@ -91,10 +86,10 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Fictional Demo Contact Information */}
+          {/* Clinic Contact Information */}
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Fictional Demo Details
+              Clinic Contact
             </h2>
             <ul className="mt-4 space-y-3.5 text-sm">
               <li className="flex items-start gap-3">
@@ -109,33 +104,24 @@ export function Footer() {
                   className="h-4 w-4 shrink-0 text-teal-400"
                   aria-hidden="true"
                 />
-                <span
-                  aria-disabled="true"
-                  title="External call links are disabled in demo mode"
-                  className="cursor-not-allowed text-slate-400"
+                <a
+                  href={CLINIC.phoneHref}
+                  className="font-medium text-slate-200 transition-colors hover:text-teal-300"
                 >
-                  {CLINIC.phone} (Demo Only)
-                </span>
-              </li>
-              <li className="flex items-center gap-3">
-                <MessageCircle
-                  className="h-4 w-4 shrink-0 text-teal-400"
-                  aria-hidden="true"
-                />
-                <span
-                  aria-disabled="true"
-                  title="External WhatsApp links are disabled in demo mode"
-                  className="cursor-not-allowed text-slate-400"
-                >
-                  WhatsApp Simulator (Admin Only)
-                </span>
+                  {CLINIC.phone}
+                </a>
               </li>
               <li className="flex items-center gap-3">
                 <Mail
                   className="h-4 w-4 shrink-0 text-teal-400"
                   aria-hidden="true"
                 />
-                <span className="break-all text-slate-400">{CLINIC.email}</span>
+                <a
+                  href={CLINIC.emailHref}
+                  className="break-all text-slate-300 transition-colors hover:text-teal-300"
+                >
+                  {CLINIC.email}
+                </a>
               </li>
               <li className="flex items-start gap-3">
                 <Clock
@@ -150,7 +136,7 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-8 text-xs text-slate-400 sm:flex-row">
           <p>
-            © {currentYear} {CLINIC.name}. Educational Portfolio Demonstration.
+            © {currentYear} {CLINIC.name}. All rights reserved.
           </p>
           <p>{CLINIC.address.full}</p>
         </div>

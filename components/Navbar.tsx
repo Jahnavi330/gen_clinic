@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { CalendarCheck, Menu, Phone, ShieldCheck, X } from "lucide-react";
+import { CalendarCheck, Mail, Menu, Phone, ShieldCheck, X } from "lucide-react";
 import { CLINIC } from "@/lib/clinic";
 
 const NAV_LINKS = [
@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { href: "/about", label: "About" },
   { href: "/services", label: "Services" },
   { href: "/pricing", label: "Pricing" },
-  { href: "/testimonials", label: "Sample Feedback" },
+  { href: "/testimonials", label: "Testimonials" },
   { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ];
@@ -33,14 +33,20 @@ export function Navbar() {
           </p>
           <div className="flex items-center gap-5">
             <span>{CLINIC.hours.summary}</span>
-            <span
-              aria-disabled="true"
-              title="External calling disabled in educational demo mode"
-              className="inline-flex cursor-not-allowed items-center gap-1.5 font-semibold text-teal-200/90"
+            <a
+              href={CLINIC.emailHref}
+              className="inline-flex items-center gap-1.5 font-medium text-teal-100 transition-colors hover:text-white"
+            >
+              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{CLINIC.email}</span>
+            </a>
+            <a
+              href={CLINIC.phoneHref}
+              className="inline-flex items-center gap-1.5 font-semibold text-white transition-colors hover:text-teal-200"
             >
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{CLINIC.phone} (Demo)</span>
-            </span>
+              <span>{CLINIC.phone}</span>
+            </a>
           </div>
         </div>
       </div>
@@ -106,7 +112,7 @@ export function Navbar() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
           >
             <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <span>Admin Demo</span>
+            <span>Staff Portal</span>
           </Link>
 
           <Link
@@ -114,7 +120,7 @@ export function Navbar() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
           >
             <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-            <span>Demo Booking</span>
+            <span>Book Appointment</span>
           </Link>
         </div>
 
@@ -173,16 +179,15 @@ export function Navbar() {
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800"
             >
               <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Demo Booking</span>
+              <span>Book Appointment</span>
             </Link>
-            <Link
-              href="/admin"
-              onClick={() => setMobileOpen(false)}
+            <a
+              href={CLINIC.phoneHref}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
             >
-              <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              <span>Admin Demo</span>
-            </Link>
+              <Phone className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              <span>Call {CLINIC.phone}</span>
+            </a>
           </div>
         </div>
       )}

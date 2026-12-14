@@ -10,7 +10,6 @@ import {
   validateContactPayload,
   type ContactPayload,
 } from "@/lib/validation";
-import { getWhatsAppMode } from "@/lib/whatsapp/provider";
 
 export async function POST(request: Request) {
   try {
@@ -54,7 +53,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          message: "Thank you for your demo message.",
+          message: "Thank you for your message.",
         },
         { status: 200 }
       );
@@ -81,8 +80,7 @@ export async function POST(request: Request) {
     }
 
     const normalizedPhone = normalizeIndianPhone(payload.phone);
-    const isDemoSubmission =
-      getWhatsAppMode() === "mock" || getEmailMode() === "mock";
+    const isSimulated = getEmailMode() === "mock";
 
     const supabase = createServerSupabaseClient();
 
@@ -98,7 +96,7 @@ export async function POST(request: Request) {
         source: "website_contact_form",
         status: "new",
         email_delivery_status: "pending",
-        is_simulated: isDemoSubmission,
+        is_simulated: isSimulated,
       })
       .select("id")
       .single();
@@ -166,7 +164,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: true,
-        message: "Thank you for reaching out. Your demo message has been recorded.",
+        message: "Thank you for reaching out. Your message has been received.",
         email_delivery_status: emailResult.status,
         email_simulated: emailResult.simulated,
       },

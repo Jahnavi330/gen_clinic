@@ -137,7 +137,7 @@ export function validateBookingPayload(
   }
 
   if (!phone) {
-    errors.phone = "Please enter your phone or WhatsApp number.";
+    errors.phone = "Please enter your phone number.";
   } else if (phone.length > INPUT_LIMITS.phoneMax || !isValidIndianPhone(phone)) {
     errors.phone =
       "Please enter a valid 10-digit Indian mobile number (e.g., +91 9701942835 or 9701942835).";
@@ -214,7 +214,7 @@ export function validateContactPayload(
   }
 
   if (!phone) {
-    errors.phone = "Please enter your phone or WhatsApp number.";
+    errors.phone = "Please enter your phone number.";
   } else if (phone.length > INPUT_LIMITS.phoneMax || !isValidIndianPhone(phone)) {
     errors.phone =
       "Please enter a valid 10-digit Indian mobile number (e.g., +91 9701942835).";
