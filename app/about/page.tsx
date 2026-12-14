@@ -2,13 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  Award,
   CheckCircle2,
   HeartHandshake,
   ShieldCheck,
   Sparkles,
   Smile,
-  Stethoscope,
   Wallet,
 } from "lucide-react";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -16,45 +14,45 @@ import { CTASection } from "@/components/CTASection";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
-  title: "About Us",
+  title: "About",
   description:
-    "Learn about GenClinic Dental & Aesthetic Clinic — our experienced doctors, sterilization standards, and patient-first dental and aesthetic care.",
+    "Learn about GenClinic Dental & Aesthetic Clinic — our patient-first approach, hygiene standards, and dental & aesthetic care.",
   openGraph: {
     title: `About | ${CLINIC.name}`,
     description:
-      "Meet our dental and aesthetic specialists and learn about our patient-first clinical standards.",
+      "Patient-first dental and aesthetic care focused on comfort, clarity, and oral health.",
   },
 };
 
 const VALUES = [
   {
-    title: "Gentle, Painless Dentistry",
+    title: "Comfort-First Dentistry",
     description:
-      "Modern rotary endodontics, digital imaging, and gentle local anesthesia designed for anxious and first-time patients.",
+      "Gentle techniques and unhurried consultations designed to help every patient feel relaxed.",
     icon: Smile,
   },
   {
-    title: "Strict Sterilization & Safety",
+    title: "Strict Hygiene & Safety",
     description:
-      "Class-B autoclave sterilization, sealed instrument pouches, and single-use consumables for every patient.",
+      "Clean treatment rooms, careful sterilization, and single-use consumables for patient safety.",
     icon: ShieldCheck,
   },
   {
-    title: "Integrated Dental & Aesthetics",
+    title: "Dental & Aesthetic Care",
     description:
-      "Comprehensive oral healthcare alongside clinically supervised skin rejuvenation, laser care, and hair restoration.",
+      "Preventive, restorative, and cosmetic dental services alongside skin and hair aesthetic treatments.",
     icon: Sparkles,
   },
   {
-    title: "Transparent Pricing",
+    title: "Transparent Guidance",
     description:
-      "Honest treatment options and clear fee estimates shared upfront before starting any procedure.",
+      "Clear explanations of treatment options and fee guidance shared before any procedure begins.",
     icon: Wallet,
   },
   {
-    title: "Attentive Follow-Up Care",
+    title: "Attentive Follow-Up",
     description:
-      "Automated email booking confirmations and dedicated post-treatment guidance from our clinic team.",
+      "Prompt email acknowledgements, appointment confirmation updates, and post-visit care guidance.",
     icon: HeartHandshake,
   },
 ];
@@ -74,10 +72,9 @@ export default function AboutPage() {
                 About {CLINIC.name}
               </h1>
               <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
-                At {CLINIC.name}, we combine evidence-based dentistry with
-                modern clinical aesthetics in a calm, hygienic setting. Every
-                consultation focuses on clear diagnosis, patient comfort, and
-                lasting results.
+                At {CLINIC.name}, we focus on personalized dental and aesthetic
+                care built around patient comfort, clear communication, and
+                thoughtful treatment planning.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
@@ -99,7 +96,7 @@ export default function AboutPage() {
               <div className="rounded-3xl border border-teal-100 bg-white p-4 shadow-lg">
                 <Image
                   src="/images/clinic-care.svg"
-                  alt="GenClinic Dental and Aesthetic Clinic consultation room"
+                  alt="GenClinic Dental and Aesthetic Clinic care"
                   className="h-auto w-full rounded-2xl"
                   width={600}
                   height={400}
@@ -110,108 +107,13 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Doctors */}
-      <section className="bg-white py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionHeading
-            eyebrow="Our Specialists"
-            title="Meet Our Clinical Team"
-            description="Dedicated dental and aesthetic specialists committed to gentle, ethical, and personalized care."
-          />
-
-          <div className="mt-12 grid gap-8 lg:grid-cols-2">
-            <article className="rounded-3xl border border-teal-200/80 bg-gradient-to-b from-teal-50/50 to-white p-8 shadow-sm">
-              <div className="flex items-start gap-4">
-                <div
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-sm"
-                  aria-hidden="true"
-                >
-                  <Stethoscope className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="inline-block rounded-full bg-teal-100 px-3 py-0.5 text-xs font-semibold text-teal-900">
-                    Lead Dental Specialist
-                  </span>
-                  <h2 className="mt-2 text-2xl font-bold text-slate-900">
-                    {CLINIC.doctors[0].name}
-                  </h2>
-                  <p className="text-sm font-semibold text-teal-800">
-                    {CLINIC.doctors[0].role}
-                  </p>
-                </div>
-              </div>
-
-              <dl className="mt-6 space-y-2.5 rounded-2xl border border-slate-200/80 bg-white p-5 text-sm">
-                <div className="flex flex-col sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Qualification</dt>
-                  <dd className="text-slate-900">
-                    {CLINIC.doctors[0].qualification}
-                  </dd>
-                </div>
-                <div className="flex flex-col border-t border-slate-100 pt-2.5 sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Registration</dt>
-                  <dd className="font-medium text-teal-800">
-                    {CLINIC.doctors[0].registration}
-                  </dd>
-                </div>
-              </dl>
-
-              <p className="mt-5 text-sm leading-relaxed text-slate-600 sm:text-base">
-                {CLINIC.doctors[0].bio}
-              </p>
-            </article>
-
-            <article className="rounded-3xl border border-sky-200/80 bg-gradient-to-b from-sky-50/50 to-white p-8 shadow-sm">
-              <div className="flex items-start gap-4">
-                <div
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-700 text-white shadow-sm"
-                  aria-hidden="true"
-                >
-                  <Award className="h-7 w-7" />
-                </div>
-                <div>
-                  <span className="inline-block rounded-full bg-sky-100 px-3 py-0.5 text-xs font-semibold text-sky-900">
-                    Implant &amp; Aesthetic Specialist
-                  </span>
-                  <h2 className="mt-2 text-2xl font-bold text-slate-900">
-                    {CLINIC.doctors[1].name}
-                  </h2>
-                  <p className="text-sm font-semibold text-sky-800">
-                    {CLINIC.doctors[1].role}
-                  </p>
-                </div>
-              </div>
-
-              <dl className="mt-6 space-y-2.5 rounded-2xl border border-slate-200/80 bg-white p-5 text-sm">
-                <div className="flex flex-col sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Qualification</dt>
-                  <dd className="text-slate-900">
-                    {CLINIC.doctors[1].qualification}
-                  </dd>
-                </div>
-                <div className="flex flex-col border-t border-slate-100 pt-2.5 sm:flex-row sm:justify-between">
-                  <dt className="font-semibold text-slate-700">Certification</dt>
-                  <dd className="font-medium text-sky-800">
-                    {CLINIC.doctors[1].registration}
-                  </dd>
-                </div>
-              </dl>
-
-              <p className="mt-5 text-sm leading-relaxed text-slate-600 sm:text-base">
-                {CLINIC.doctors[1].bio}
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
       {/* Clinic Values */}
       <section className="bg-slate-50/80 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
             eyebrow="Our Commitment"
             title="How We Care for Every Patient"
-            description="Designed around clinical safety, comfort, and clear communication."
+            description="Designed around clinical hygiene, comfort, and clear communication."
           />
 
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -228,9 +130,9 @@ export default function AboutPage() {
                   >
                     <Icon className="h-5 w-5" />
                   </div>
-                  <h3 className="mt-4 text-lg font-bold text-slate-900">
+                  <h2 className="mt-4 text-lg font-bold text-slate-900">
                     {val.title}
-                  </h3>
+                  </h2>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
                     {val.description}
                   </p>
@@ -241,14 +143,14 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Community Care */}
+      {/* Accessible Care */}
       <section className="bg-white py-14 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <div className="rounded-3xl border border-teal-200 bg-teal-50/60 p-8 sm:p-12">
             <div className="flex items-center gap-2 text-teal-800">
               <HeartHandshake className="h-6 w-6" aria-hidden="true" />
               <span className="text-sm font-bold uppercase tracking-wider">
-                Community Care
+                Patient Support
               </span>
             </div>
             <h2 className="mt-3 text-3xl font-bold text-slate-900">

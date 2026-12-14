@@ -27,13 +27,13 @@ export const metadata: Metadata = {
     template: `%s | ${CLINIC.name}`,
   },
   description:
-    "GenClinic Dental & Aesthetic Clinic — Modern dental care, painless root canals, dental implants, smile designing, and clinical skin & hair aesthetics in Hyderabad.",
+    "GenClinic Dental & Aesthetic Clinic — Personalized dental and aesthetic care focused on your comfort, oral health, and confidence.",
   keywords: [
     "GenClinic Dental & Aesthetic Clinic",
-    "Dental Clinic Hyderabad",
-    "Painless Root Canal",
+    "Dental Clinic",
+    "Root Canal Treatment",
     "Dental Implants",
-    "Skin & Aesthetic Clinic",
+    "Aesthetic Care",
     "Book Dental Appointment",
   ],
   openGraph: {
@@ -43,13 +43,13 @@ export const metadata: Metadata = {
     siteName: CLINIC.name,
     title: `${CLINIC.name} | ${CLINIC.alternateName}`,
     description:
-      "Comprehensive dental care and clinical skin & hair aesthetics. Book your appointment online with instant email confirmation.",
+      "Personalized dental and aesthetic care focused on your comfort, oral health, and confidence. Request an appointment online.",
   },
   twitter: {
     card: "summary_large_image",
     title: `${CLINIC.name} | ${CLINIC.alternateName}`,
     description:
-      "Comprehensive dental care and clinical skin & hair aesthetics. Book your appointment online.",
+      "Personalized dental and aesthetic care focused on your comfort, oral health, and confidence.",
   },
 };
 
@@ -64,19 +64,11 @@ export default function RootLayout({
     name: CLINIC.name,
     alternateName: CLINIC.alternateName,
     description:
-      "Comprehensive dental care and clinical skin & hair aesthetic treatments.",
+      "Personalized dental and aesthetic care focused on comfort, oral health, and confidence.",
     url: CLINIC.siteUrl,
     telephone: CLINIC.phone,
     email: CLINIC.email,
     openingHours: CLINIC.hours.schemaSpec,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: CLINIC.address.street,
-      addressLocality: CLINIC.address.locality,
-      addressRegion: CLINIC.address.state,
-      postalCode: CLINIC.address.postalCode,
-      addressCountry: CLINIC.address.country,
-    },
     availableService: ALL_SERVICES.map((service) => ({
       "@type": "MedicalProcedure",
       name: service.name,

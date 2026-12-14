@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Clock,
   Mail,
-  MapPin,
   Phone,
   ShieldCheck,
 } from "lucide-react";
@@ -15,11 +14,11 @@ import { CLINIC } from "@/lib/clinic";
 export const metadata: Metadata = {
   title: "Book Appointment",
   description:
-    "Schedule your dental or aesthetic consultation online at GenClinic Dental & Aesthetic Clinic.",
+    "Request an appointment at GenClinic Dental & Aesthetic Clinic. Receive an immediate email acknowledgement while our team confirms your slot.",
   openGraph: {
     title: `Book Appointment | ${CLINIC.name}`,
     description:
-      "Request your preferred appointment date and time slot online with email acknowledgement.",
+      "Request your preferred appointment date and time slot online.",
   },
 };
 
@@ -29,8 +28,8 @@ export default function BookPage() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Online Scheduling"
-          title="Book an Appointment"
-          description="Choose your preferred treatment, date, and time slot below. You will receive an email acknowledgement immediately and our clinic team will confirm your slot."
+          title="Book Appointment"
+          description="Choose your preferred treatment, date, and time slot below. Your appointment request remains pending until confirmed by our clinic team via email or phone."
         />
 
         <div className="mt-12 grid gap-8 lg:grid-cols-12">
@@ -42,7 +41,8 @@ export default function BookPage() {
               </h2>
               <p className="mt-1.5 text-sm text-slate-600">
                 Fields marked with <span className="text-red-600">*</span> are
-                required.
+                required. You will receive an email acknowledgement once
+                submitted; your slot is pending until confirmed by the clinic.
               </p>
 
               <div className="mt-8">
@@ -88,7 +88,7 @@ export default function BookPage() {
 
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
               <h3 className="text-base font-bold text-slate-900">
-                Clinic Hours &amp; Location
+                Clinic Hours &amp; Confirmation
               </h3>
 
               <div className="mt-4 space-y-4 text-sm text-slate-700">
@@ -100,11 +100,16 @@ export default function BookPage() {
                   <span>{CLINIC.hours.summary}</span>
                 </div>
                 <div className="flex items-start gap-3">
-                  <MapPin
+                  <Mail
                     className="mt-0.5 h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>{CLINIC.address.full}</span>
+                  <a
+                    href={CLINIC.emailHref}
+                    className="break-all font-medium text-teal-800 hover:underline"
+                  >
+                    {CLINIC.email}
+                  </a>
                 </div>
               </div>
 
@@ -114,14 +119,14 @@ export default function BookPage() {
                     className="h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>Instant email acknowledgement on booking</span>
+                  <span>Instant email acknowledgement on submission</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 shrink-0 text-teal-700"
                     aria-hidden="true"
                   />
-                  <span>No advance online payment required</span>
+                  <span>Requests remain pending until clinic confirmation</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <ShieldCheck

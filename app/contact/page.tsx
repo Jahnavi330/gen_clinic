@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { CalendarCheck, Clock, Mail, Phone } from "lucide-react";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ContactForm } from "@/components/ContactForm";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
-  title: "Contact Us",
+  title: "Contact",
   description:
     "Contact GenClinic Dental & Aesthetic Clinic by phone (+91 9701942835), email (divyanallamolu896@gmail.com), or online enquiry form.",
   openGraph: {
-    title: `Contact Us | ${CLINIC.name}`,
+    title: `Contact | ${CLINIC.name}`,
     description:
-      "Get in touch with GenClinic Dental & Aesthetic Clinic for appointments, treatment questions, or directions.",
+      "Get in touch with GenClinic Dental & Aesthetic Clinic for appointments or treatment questions.",
   },
 };
 
@@ -38,19 +38,6 @@ export default function ContactPage() {
               </p>
 
               <dl className="mt-6 space-y-5 text-sm text-slate-700">
-                <div className="flex items-start gap-3.5">
-                  <MapPin
-                    className="mt-0.5 h-5 w-5 shrink-0 text-teal-700"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <dt className="font-semibold text-slate-900">Address</dt>
-                    <dd className="mt-0.5 leading-relaxed">
-                      {CLINIC.address.full}
-                    </dd>
-                  </div>
-                </div>
-
                 <div className="flex items-start gap-3.5">
                   <Phone
                     className="mt-0.5 h-5 w-5 shrink-0 text-teal-700"
@@ -107,8 +94,8 @@ export default function ContactPage() {
                 Ready to Schedule a Visit?
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                Book your preferred date and time slot directly online and
-                receive an automated email acknowledgement.
+                Request your preferred date and time slot online and receive an
+                email acknowledgement right away.
               </p>
 
               <Link
@@ -116,7 +103,7 @@ export default function ContactPage() {
                 className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-800"
               >
                 <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Book Appointment Online</span>
+                <span>Book Appointment</span>
               </Link>
             </div>
           </div>

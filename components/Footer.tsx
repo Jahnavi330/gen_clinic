@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, Phone } from "lucide-react";
 import { CLINIC } from "@/lib/clinic";
 
 const QUICK_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/about", label: "About Us" },
+  { href: "/about", label: "About" },
   { href: "/services", label: "Services" },
   { href: "/pricing", label: "Pricing" },
-  { href: "/testimonials", label: "Patient Stories" },
+  { href: "/testimonials", label: "Patient Feedback" },
   { href: "/faq", label: "FAQ" },
-  { href: "/contact", label: "Contact Us" },
+  { href: "/contact", label: "Contact" },
   { href: "/book", label: "Book Appointment" },
 ];
 
@@ -43,8 +43,8 @@ export function Footer() {
               {CLINIC.alternateName}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-slate-400">
-              Dedicated to gentle, modern dentistry and personalized skin &amp;
-              hair aesthetic treatments in a calm, hygienic clinical setting.
+              Dedicated to comfortable, modern dental care and personalized
+              skin &amp; hair aesthetic treatments.
             </p>
           </div>
 
@@ -92,13 +92,6 @@ export function Footer() {
               Clinic Contact
             </h2>
             <ul className="mt-4 space-y-3.5 text-sm">
-              <li className="flex items-start gap-3">
-                <MapPin
-                  className="mt-0.5 h-4 w-4 shrink-0 text-teal-400"
-                  aria-hidden="true"
-                />
-                <span className="text-slate-300">{CLINIC.address.full}</span>
-              </li>
               <li className="flex items-center gap-3">
                 <Phone
                   className="h-4 w-4 shrink-0 text-teal-400"
@@ -138,7 +131,7 @@ export function Footer() {
           <p>
             © {currentYear} {CLINIC.name}. All rights reserved.
           </p>
-          <p>{CLINIC.address.full}</p>
+          <p>{CLINIC.hours.summary}</p>
         </div>
       </div>
     </footer>

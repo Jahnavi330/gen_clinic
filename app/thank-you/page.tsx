@@ -27,18 +27,29 @@ export default function ThankYouPage() {
           </h1>
 
           <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-            Thank you for choosing {CLINIC.name}. If you provided an email
-            address, we have sent an acknowledgement to your inbox. Our clinic
-            team will review your preferred slot and confirm your appointment
-            shortly.
+            Thank you for choosing {CLINIC.name}. Your appointment request is{" "}
+            <strong>pending until confirmed by the clinic</strong>. If you
+            provided an email address, an acknowledgement has been sent to your
+            inbox, and our team will follow up shortly to confirm your slot.
           </p>
 
           <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
             <p className="font-semibold text-slate-800">{CLINIC.name}</p>
-            <p className="mt-1">{CLINIC.address.full}</p>
             <p className="mt-1">{CLINIC.hours.summary}</p>
             <p className="mt-1">
-              {CLINIC.phone} • {CLINIC.email}
+              <a
+                href={CLINIC.phoneHref}
+                className="font-medium text-teal-800 hover:underline"
+              >
+                {CLINIC.phone}
+              </a>{" "}
+              •{" "}
+              <a
+                href={CLINIC.emailHref}
+                className="font-medium text-teal-800 hover:underline"
+              >
+                {CLINIC.email}
+              </a>
             </p>
           </div>
 
