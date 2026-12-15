@@ -13,7 +13,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ThankYouPage() {
+type ThankYouPageProps = {
+  searchParams?: Promise<{
+    emailStatus?: string | string[];
+  }>;
+};
+
+export default async function ThankYouPage({ searchParams }: ThankYouPageProps) {
+  const resolvedParams = searchParams ? await searchParams : undefined;
+  const rawEmailStatus = resolvedParams?.emailStatus;
+  const emailStatus = Array.isArray(rawEmailStatus)
+    ? rawEmailStatus[0]
+    : rawEmailStatus;
+
+  const isEmailSent = emailStatus === "sent";
+  const isEmailFailedOrSkipped =
+    emailStatus === "failed" || emailStatus === "skipped";
+
   return (
     <section className="bg-gradient-to-b from-teal-50/80 to-white py-20 sm:py-28">
       <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8">
@@ -28,9 +44,12 @@ export default function ThankYouPage() {
 
           <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
             Thank you for choosing {CLINIC.name}. Your appointment request is{" "}
-            <strong>pending until confirmed by the clinic</strong>. If you
-            provided an email address, an acknowledgement has been sent to your
-            inbox, and our team will follow up shortly to confirm your slot.
+            <strong>pending until confirmed by the clinic</strong>.{" "}
+            {isEmailSent
+              ? "If you provided an email address, an acknowledgement has been sent to your inbox, and our team will follow up shortly to confirm your slot."
+              : isEmailFailedOrSkipped
+                ? "Your request has been saved, though we could not send an email acknowledgement right now. Our team will follow up with you shortly by phone to confirm your slot."
+                : "Our team has received your request and will follow up shortly to confirm your slot."}
           </p>
 
           <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
