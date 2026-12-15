@@ -47,7 +47,20 @@ function sleep(ms: number): Promise<void> {
 
 export function getEmailMode(): "mock" | "live" {
   const raw = process.env.EMAIL_MODE?.trim().toLowerCase();
-  return raw === "live" ? "live" : "mock";
+  if (raw === "mock") {
+    return "mock";
+  }
+  if (raw === "live") {
+    return "live";
+  }
+
+  // Backward-compatible default: if Apps Script credentials are configured and
+  // EMAIL_MODE is not explicitly set to "mock", dispatch live emails.
+  const hasAppsScriptConfig = Boolean(
+    process.env.APPS_SCRIPT_WEB_APP_URL?.trim() &&
+      process.env.APPS_SCRIPT_SHARED_SECRET?.trim()
+  );
+  return hasAppsScriptConfig ? "live" : "mock";
 }
 
 export async function sendEmailNotification(
