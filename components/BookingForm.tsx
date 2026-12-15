@@ -76,7 +76,15 @@ export function BookingForm() {
         );
       }
 
-      router.push("/thank-you");
+      const emailStatus =
+        typeof result.email_delivery_status === "string"
+          ? result.email_delivery_status
+          : "";
+      const targetUrl = emailStatus
+        ? `/thank-you?emailStatus=${encodeURIComponent(emailStatus)}`
+        : "/thank-you";
+
+      router.push(targetUrl);
     } catch (err) {
       setSubmitError(
         err instanceof Error
