@@ -1,0 +1,6 @@
+=== RUN   TestNormalizeDigits
+--- PASS: TestNormalizeDigits (0.00s)
+=== RUN   TestExtractMessageText
+--- PASS: TestExtractMessageText (0.00s)
+PASS
+ok  	genclinic/whatsapp-bridge	1.924s

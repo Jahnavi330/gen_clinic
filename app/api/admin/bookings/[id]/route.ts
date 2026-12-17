@@ -1,3 +1,4 @@
+import { checkSlotAvailability } from "@/lib/bookings/availability";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { jsonWithSession, requireAdminApi } from "@/lib/supabase/admin-api";
 import {
@@ -40,10 +41,43 @@ export async function GET(
       );
     }
 
+    const effDate = booking.confirmed_date || booking.preferred_date;
+    const effTime = booking.confirmed_time || booking.preferred_time;
+
+    const [historyRes, doctorsRes, notificationsRes, availability] =
+      await Promise.all([
+        supabase
+          .from("booking_history")
+          .select("*")
+          .eq("booking_id", id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("doctors")
+          .select("*")
+          .eq("is_active", true)
+          .order("name", { ascending: true }),
+        supabase
+          .from("notification_jobs")
+          .select("*")
+          .eq("booking_id", id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        checkSlotAvailability(supabase, {
+          date: effDate,
+          time: effTime,
+          doctorId: booking.doctor_id ?? null,
+          excludeBookingId: id,
+        }),
+      ]);
+
     return jsonWithSession(
       {
         success: true,
         data: booking,
+        history: historyRes.data ?? [],
+        doctors: doctorsRes.data ?? [],
+        notifications: notificationsRes.data ?? [],
+        availability,
       },
       auth.refreshedSession
     );
