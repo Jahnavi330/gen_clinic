@@ -2,6 +2,7 @@ import { jsonWithSession, requireAdminApi } from "@/lib/supabase/admin-api";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   getClinicSettings,
+  getWhatsAppRecipientMode,
   resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
 
@@ -59,6 +60,7 @@ export async function GET(request: Request) {
           },
           settings,
           activeProvider,
+          recipientMode: getWhatsAppRecipientMode(),
           liveEnabled:
             process.env.WHATSAPP_LIVE_ENABLED?.trim().toLowerCase() === "true" ||
             process.env.WHATSAPP_MODE?.trim().toLowerCase() === "live",

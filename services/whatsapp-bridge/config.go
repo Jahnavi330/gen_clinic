@@ -11,11 +11,19 @@ type Config struct {
 	GenClinicAPIURL              string
 	BridgeSecret                 string
 	VercelAutomationBypassSecret string
+	WhatsAppRecipientMode        string
 	WhatsAppTestAllowlist        string
 	ListenAddr                   string
 	SessionDBPath                string
 	PollIntervalSeconds          int
 	PrintQRTerminal              bool
+}
+
+func parseRecipientMode(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), "production") {
+		return "production"
+	}
+	return "test"
 }
 
 func loadDotEnv(path string) {
@@ -54,6 +62,7 @@ func LoadConfig() Config {
 
 	secret := strings.TrimSpace(os.Getenv("WHATSAPP_BRIDGE_SECRET"))
 	vercelBypassSecret := strings.TrimSpace(os.Getenv("VERCEL_AUTOMATION_BYPASS_SECRET"))
+	recipientMode := parseRecipientMode(os.Getenv("WHATSAPP_RECIPIENT_MODE"))
 	testAllowlist := strings.TrimSpace(os.Getenv("WHATSAPP_TEST_ALLOWLIST"))
 
 	listenAddr := strings.TrimSpace(os.Getenv("BRIDGE_LISTEN_ADDR"))
@@ -82,6 +91,7 @@ func LoadConfig() Config {
 		GenClinicAPIURL:              apiURL,
 		BridgeSecret:                 secret,
 		VercelAutomationBypassSecret: vercelBypassSecret,
+		WhatsAppRecipientMode:        recipientMode,
 		WhatsAppTestAllowlist:        testAllowlist,
 		ListenAddr:                   listenAddr,
 		SessionDBPath:                dbPath,

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { checkRateLimit } from "@/lib/rate-limit";
 import type {
   ActiveWhatsAppProvider,
   AppointmentEventType,
@@ -6,7 +7,9 @@ import type {
   NotificationJobRecord,
   WhatsAppMessageStatus,
 } from "@/lib/types/database";
-import { toWhatsAppDigits } from "@/lib/validation";
+import { normalizeIndianPhone, toWhatsAppDigits } from "@/lib/validation";
+
+export type WhatsAppRecipientMode = "test" | "production";
 
 export async function getClinicSettings(
   supabase: SupabaseClient
@@ -123,6 +126,219 @@ export function isRecipientAllowedForLiveSend(
   };
 }
 
+export function getWhatsAppRecipientMode(rawOverride?: string): WhatsAppRecipientMode {
+  const raw = (rawOverride ?? process.env.WHATSAPP_RECIPIENT_MODE)?.trim().toLowerCase();
+  if (raw === "production") {
+    return "production";
+  }
+  return "test";
+}
+
+export function maskPhoneForAudit(phone: string): string {
+  const digits = toWhatsAppDigits(phone);
+  if (digits.length <= 4) {
+    return "****";
+  }
+  return `${digits.slice(0, 2)}******${digits.slice(-4)}`;
+}
+
+export function logWhatsAppAudit(event: {
+  action: string;
+  mode: WhatsAppRecipientMode;
+  eventType?: string;
+  recipientPhone?: string;
+  bookingId?: string | null;
+  status: string;
+  reason?: string;
+}): void {
+  console.info(
+    "[WhatsApp Audit]",
+    JSON.stringify({
+      ts: new Date().toISOString(),
+      action: event.action,
+      mode: event.mode,
+      eventType: event.eventType ?? null,
+      recipientMasked: event.recipientPhone ? maskPhoneForAudit(event.recipientPhone) : null,
+      bookingId: event.bookingId ?? null,
+      status: event.status,
+      reason: event.reason ?? null,
+    })
+  );
+}
+
+export async function findAuthorizedConsentedBookingForPhone(
+  supabase: SupabaseClient,
+  phone: string,
+  bookingId?: string | null
+): Promise<{
+  authorized: boolean;
+  bookingId: string | null;
+  status: string | null;
+  reason?: string;
+}> {
+  const digits = toWhatsAppDigits(phone);
+  if (!isValidPhoneDigits(digits)) {
+    return {
+      authorized: false,
+      bookingId: null,
+      status: null,
+      reason: "Invalid recipient phone number.",
+    };
+  }
+
+  if (bookingId) {
+    const { data: bookingRow } = await supabase
+      .from("bookings")
+      .select("id, phone, whatsapp_number, whatsapp_consent, status")
+      .eq("id", bookingId)
+      .maybeSingle();
+
+    if (!bookingRow) {
+      return {
+        authorized: false,
+        bookingId: null,
+        status: null,
+        reason: "Referenced booking was not found.",
+      };
+    }
+
+    if (!bookingRow.whatsapp_consent) {
+      return {
+        authorized: false,
+        bookingId: bookingRow.id as string,
+        status: (bookingRow.status as string) ?? null,
+        reason: "Patient has not granted WhatsApp consent on this booking.",
+      };
+    }
+
+    const bookingDigits = [
+      toWhatsAppDigits((bookingRow.whatsapp_number as string) || ""),
+      toWhatsAppDigits((bookingRow.phone as string) || ""),
+    ].filter(Boolean);
+
+    if (!bookingDigits.includes(digits)) {
+      return {
+        authorized: false,
+        bookingId: bookingRow.id as string,
+        status: (bookingRow.status as string) ?? null,
+        reason: "Recipient phone does not match the booking's consented phone number.",
+      };
+    }
+
+    return {
+      authorized: true,
+      bookingId: bookingRow.id as string,
+      status: (bookingRow.status as string) ?? null,
+    };
+  }
+
+  const normalized = normalizeIndianPhone(digits);
+  const { data: candidates } = await supabase
+    .from("bookings")
+    .select("id, phone, whatsapp_number, whatsapp_consent, status")
+    .eq("whatsapp_consent", true)
+    .neq("status", "cancelled")
+    .or(
+      `phone.eq.${normalized},whatsapp_number.eq.${normalized},phone.eq.${digits},whatsapp_number.eq.${digits}`
+    )
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const match = (candidates ?? []).find((row) => {
+    if (!row.whatsapp_consent || row.status === "cancelled") return false;
+    const rowDigits = [
+      toWhatsAppDigits((row.whatsapp_number as string) || ""),
+      toWhatsAppDigits((row.phone as string) || ""),
+    ].filter(Boolean);
+    return rowDigits.includes(digits);
+  });
+
+  if (!match) {
+    return {
+      authorized: false,
+      bookingId: null,
+      status: null,
+      reason: "Recipient has no genuine booking with explicit WhatsApp consent.",
+    };
+  }
+
+  return {
+    authorized: true,
+    bookingId: match.id as string,
+    status: (match.status as string) ?? null,
+  };
+}
+
+export async function authorizeLiveRecipient(
+  supabase: SupabaseClient,
+  params: {
+    phone: string;
+    bookingId?: string | null;
+    eventType?: string;
+    modeOverride?: string;
+    allowlistOverride?: string;
+  }
+): Promise<{
+  allowed: boolean;
+  mode: WhatsAppRecipientMode;
+  resolvedBookingId: string | null;
+  reason?: string;
+}> {
+  const mode = getWhatsAppRecipientMode(params.modeOverride);
+  const digits = toWhatsAppDigits(params.phone);
+
+  if (!isValidPhoneDigits(digits)) {
+    return {
+      allowed: false,
+      mode,
+      resolvedBookingId: params.bookingId ?? null,
+      reason: "Invalid recipient phone number for live WhatsApp send.",
+    };
+  }
+
+  if (mode === "test") {
+    const allowCheck = isRecipientAllowedForLiveSend(digits, params.allowlistOverride);
+    return {
+      allowed: allowCheck.allowed,
+      mode,
+      resolvedBookingId: params.bookingId ?? null,
+      reason: allowCheck.reason,
+    };
+  }
+
+  const bookingCheck = await findAuthorizedConsentedBookingForPhone(
+    supabase,
+    digits,
+    params.bookingId
+  );
+  if (!bookingCheck.authorized) {
+    return {
+      allowed: false,
+      mode,
+      resolvedBookingId: bookingCheck.bookingId,
+      reason: bookingCheck.reason,
+    };
+  }
+
+  if (
+    bookingCheck.status === "cancelled" &&
+    params.eventType !== "APPOINTMENT_CANCELLED"
+  ) {
+    return {
+      allowed: false,
+      mode,
+      resolvedBookingId: bookingCheck.bookingId,
+      reason: "Booking is cancelled; blocking non-cancellation WhatsApp message.",
+    };
+  }
+
+  return {
+    allowed: true,
+    mode,
+    resolvedBookingId: bookingCheck.bookingId,
+  };
+}
+
 export async function supersedePendingBookingJobs(
   supabase: SupabaseClient,
   bookingId: string
@@ -158,6 +374,7 @@ export async function enqueueWhatsAppNotification(
   simulated: boolean;
 }> {
   const provider = resolveActiveWhatsAppProvider(params.dbProvider);
+  const recipientMode = getWhatsAppRecipientMode();
   const digits = toWhatsAppDigits(params.recipientPhone);
 
   if (params.supersedePreviousForBooking && params.bookingId) {
@@ -194,6 +411,16 @@ export async function enqueueWhatsAppNotification(
       .select("*")
       .maybeSingle();
 
+    logWhatsAppAudit({
+      action: "enqueue",
+      mode: recipientMode,
+      eventType: params.eventType,
+      recipientPhone: digits,
+      bookingId: params.bookingId ?? null,
+      status: "skipped",
+      reason: "Patient opted out",
+    });
+
     return {
       job: (skippedJob as NotificationJobRecord) ?? null,
       status: "skipped",
@@ -202,10 +429,16 @@ export async function enqueueWhatsAppNotification(
     };
   }
 
-  // Allowlist check in live mode
+  let effectiveBookingId = params.bookingId ?? null;
+
+  // Recipient mode authorization & per-recipient rate limit in live mode
   if (provider !== "mock") {
-    const allowCheck = isRecipientAllowedForLiveSend(digits);
-    if (!allowCheck.allowed) {
+    const authCheck = await authorizeLiveRecipient(supabase, {
+      phone: digits,
+      bookingId: params.bookingId,
+      eventType: params.eventType,
+    });
+    if (!authCheck.allowed) {
       const { data: skippedJob } = await supabase
         .from("notification_jobs")
         .upsert(
@@ -220,13 +453,68 @@ export async function enqueueWhatsAppNotification(
             provider,
             status: "skipped",
             is_simulated: false,
-            error_message: allowCheck.reason ?? "Blocked by test allowlist.",
+            error_message: authCheck.reason ?? "Blocked by recipient mode policy.",
             metadata: params.metadata ?? {},
           },
           { onConflict: "idempotency_key", ignoreDuplicates: true }
         )
         .select("*")
         .maybeSingle();
+
+      logWhatsAppAudit({
+        action: "enqueue",
+        mode: authCheck.mode,
+        eventType: params.eventType,
+        recipientPhone: digits,
+        bookingId: params.bookingId ?? null,
+        status: "skipped",
+        reason: authCheck.reason,
+      });
+
+      return {
+        job: (skippedJob as NotificationJobRecord) ?? null,
+        status: "skipped",
+        provider,
+        simulated: false,
+      };
+    }
+
+    effectiveBookingId = params.bookingId ?? authCheck.resolvedBookingId;
+
+    const rate = checkRateLimit(`wa-recipient-enqueue:${digits}`, 10, 60_000);
+    if (!rate.allowed) {
+      const reason = `Per-recipient WhatsApp rate limit exceeded (retry after ${rate.retryAfterSeconds}s).`;
+      const { data: skippedJob } = await supabase
+        .from("notification_jobs")
+        .upsert(
+          {
+            idempotency_key: params.idempotencyKey,
+            event_type: params.eventType,
+            booking_id: effectiveBookingId,
+            lead_id: params.leadId ?? null,
+            recipient_phone: digits,
+            recipient_name: params.recipientName ?? null,
+            message_body: params.messageBody,
+            provider,
+            status: "skipped",
+            is_simulated: false,
+            error_message: reason,
+            metadata: params.metadata ?? {},
+          },
+          { onConflict: "idempotency_key", ignoreDuplicates: true }
+        )
+        .select("*")
+        .maybeSingle();
+
+      logWhatsAppAudit({
+        action: "enqueue",
+        mode: authCheck.mode,
+        eventType: params.eventType,
+        recipientPhone: digits,
+        bookingId: effectiveBookingId,
+        status: "skipped",
+        reason,
+      });
 
       return {
         job: (skippedJob as NotificationJobRecord) ?? null,
@@ -247,7 +535,7 @@ export async function enqueueWhatsAppNotification(
       {
         idempotency_key: params.idempotencyKey,
         event_type: params.eventType,
-        booking_id: params.bookingId ?? null,
+        booking_id: effectiveBookingId,
         lead_id: params.leadId ?? null,
         recipient_phone: digits,
         recipient_name: params.recipientName ?? null,
@@ -272,7 +560,7 @@ export async function enqueueWhatsAppNotification(
   // Log outbound message into whatsapp_messages for the admin inbox
   const msgWaId = isMock ? `sim_${crypto.randomUUID()}` : null;
   await supabase.from("whatsapp_messages").insert({
-    booking_id: params.bookingId ?? null,
+    booking_id: effectiveBookingId,
     lead_id: params.leadId ?? null,
     patient_name: params.recipientName ?? null,
     patient_phone: digits,
@@ -297,7 +585,7 @@ export async function enqueueWhatsAppNotification(
       phone_key: digits,
       patient_phone: digits,
       patient_name: params.recipientName ?? null,
-      booking_id: params.bookingId ?? null,
+      booking_id: effectiveBookingId,
       lead_id: params.leadId ?? null,
       last_message_at: nowIso,
     },
@@ -305,7 +593,7 @@ export async function enqueueWhatsAppNotification(
   );
 
   // If booking_id is present, update booking's whatsapp status fields
-  if (params.bookingId) {
+  if (effectiveBookingId) {
     await supabase
       .from("bookings")
       .update({
@@ -314,8 +602,17 @@ export async function enqueueWhatsAppNotification(
         is_simulated: isMock,
         whatsapp_confirmation_error: null,
       })
-      .eq("id", params.bookingId);
+      .eq("id", effectiveBookingId);
   }
+
+  logWhatsAppAudit({
+    action: "enqueue",
+    mode: recipientMode,
+    eventType: params.eventType,
+    recipientPhone: digits,
+    bookingId: effectiveBookingId,
+    status: initialStatus,
+  });
 
   // If provider is Meta Cloud API and live, dispatch immediately
   if (provider === "meta" && jobRow) {
@@ -334,13 +631,28 @@ async function dispatchViaMetaCloudApi(
   supabase: SupabaseClient,
   job: NotificationJobRecord
 ): Promise<void> {
-  const allowCheck = isRecipientAllowedForLiveSend(job.recipient_phone);
-  if (!allowCheck.allowed) {
+  if (!isWhatsAppLiveEnabled()) {
     await supabase
       .from("notification_jobs")
       .update({
         status: "skipped",
-        error_message: allowCheck.reason ?? "Blocked by test allowlist.",
+        error_message: "Live WhatsApp sending is disabled.",
+      })
+      .eq("id", job.id);
+    return;
+  }
+
+  const authCheck = await authorizeLiveRecipient(supabase, {
+    phone: job.recipient_phone,
+    bookingId: job.booking_id,
+    eventType: job.event_type,
+  });
+  if (!authCheck.allowed) {
+    await supabase
+      .from("notification_jobs")
+      .update({
+        status: "skipped",
+        error_message: authCheck.reason ?? "Blocked by recipient mode policy.",
       })
       .eq("id", job.id);
     return;

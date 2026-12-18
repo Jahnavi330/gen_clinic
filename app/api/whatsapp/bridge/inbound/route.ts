@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { normalizeIndianPhone, toWhatsAppDigits } from "@/lib/validation";
 import {
@@ -7,8 +8,9 @@ import {
 } from "@/lib/whatsapp/ai-receptionist";
 import { verifyBridgeSecret } from "@/lib/whatsapp/bridge-auth";
 import {
+  authorizeLiveRecipient,
   getClinicSettings,
-  isRecipientAllowedForLiveSend,
+  logWhatsAppAudit,
   resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
 
@@ -90,8 +92,11 @@ export async function POST(request: Request) {
 
     const settings = await getClinicSettings(supabase);
     const activeProvider = resolveActiveWhatsAppProvider(settings.whatsapp_provider);
-    const allowCheck = isRecipientAllowedForLiveSend(digits);
-    const canDispatchLiveReply = activeProvider === "whatsmeow" && allowCheck.allowed;
+    const authCheck = await authorizeLiveRecipient(supabase, {
+      phone: digits,
+      bookingId: booking?.id ?? null,
+    });
+    const canDispatchLiveReply = activeProvider === "whatsmeow" && authCheck.allowed;
 
     const lower = text.toLowerCase();
     // Opt-out / Opt-in handling
@@ -132,11 +137,20 @@ export async function POST(request: Request) {
         message_provider: activeProvider,
         error_message: canDispatchLiveReply
           ? null
-          : allowCheck.reason ?? "Live WhatsApp sending is disabled.",
+          : authCheck.reason ?? "Live WhatsApp sending is disabled.",
+      });
+      logWhatsAppAudit({
+        action: "inbound_opt_out",
+        mode: authCheck.mode,
+        recipientPhone: digits,
+        bookingId: booking?.id ?? null,
+        status: canDispatchLiveReply ? "queued" : "skipped",
+        reason: authCheck.reason,
       });
       return NextResponse.json({
         success: true,
         reply_text: canDispatchLiveReply ? replyText : "",
+        authorized: canDispatchLiveReply,
       });
     }
 
@@ -153,6 +167,23 @@ export async function POST(request: Request) {
         },
         { onConflict: "phone_key" }
       );
+    }
+
+    // Do not automatically reply to unauthorized / unrelated personal WhatsApp conversations
+    if (!authCheck.allowed) {
+      logWhatsAppAudit({
+        action: "inbound_no_autoreply",
+        mode: authCheck.mode,
+        recipientPhone: digits,
+        bookingId: booking?.id ?? null,
+        status: "skipped",
+        reason: authCheck.reason,
+      });
+      return NextResponse.json({
+        success: true,
+        reply_text: "",
+        authorized: false,
+      });
     }
 
     const aiEnabledGlobally =
@@ -180,7 +211,20 @@ export async function POST(request: Request) {
         },
         { onConflict: "phone_key" }
       );
-      return NextResponse.json({ success: true, reply_text: "" });
+      return NextResponse.json({ success: true, reply_text: "", authorized: false });
+    }
+
+    const rate = checkRateLimit(`wa-inbound-reply:${digits}`, 8, 60_000);
+    if (!rate.allowed) {
+      logWhatsAppAudit({
+        action: "inbound_rate_limited",
+        mode: authCheck.mode,
+        recipientPhone: digits,
+        bookingId: booking?.id ?? null,
+        status: "skipped",
+        reason: `Per-recipient inbound rate limit exceeded (retry after ${rate.retryAfterSeconds}s)`,
+      });
+      return NextResponse.json({ success: true, reply_text: "", authorized: false });
     }
 
     // 5. Run AI Receptionist
@@ -229,7 +273,7 @@ export async function POST(request: Request) {
         message_provider: activeProvider,
         error_message: canDispatchLiveReply
           ? null
-          : allowCheck.reason ?? "Live WhatsApp sending is disabled.",
+          : authCheck.reason ?? "Live WhatsApp sending is disabled.",
       })
       .select("id")
       .single();
@@ -238,6 +282,7 @@ export async function POST(request: Request) {
       success: true,
       reply_text: canDispatchLiveReply ? result.replyText : "",
       message_id: canDispatchLiveReply ? (replyRow?.id ?? "") : "",
+      authorized: canDispatchLiveReply,
     });
   } catch (err) {
     console.error("[Bridge Inbound Exception]", err);

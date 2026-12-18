@@ -71,18 +71,21 @@ type BridgeJob struct {
 	RecipientName  string `json:"recipient_name"`
 	MessageBody    string `json:"message_body"`
 	BookingID      string `json:"booking_id"`
+	Authorized     bool   `json:"authorized"`
 }
 
 type PollResponse struct {
-	Success bool        `json:"success"`
-	Jobs    []BridgeJob `json:"jobs"`
-	Command string      `json:"command"`
+	Success       bool        `json:"success"`
+	RecipientMode string      `json:"recipient_mode"`
+	Jobs          []BridgeJob `json:"jobs"`
+	Command       string      `json:"command"`
 }
 
 type InboundResponse struct {
-	Success   bool   `json:"success"`
-	ReplyText string `json:"reply_text"`
-	MessageID string `json:"message_id"`
+	Success    bool   `json:"success"`
+	ReplyText  string `json:"reply_text"`
+	MessageID  string `json:"message_id"`
+	Authorized bool   `json:"authorized"`
 }
 
 func (c *APIClient) doJSON(ctx context.Context, method, path string, payload any, out any) error {

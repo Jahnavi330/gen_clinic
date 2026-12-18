@@ -444,3 +444,61 @@ func TestPollOnceDoesNotFailOnAllowlistAndAcksSkipped(t *testing.T) {
 		t.Fatalf("unexpected ack payload: job=%q status=%q", ackedJobID, ackedStatus)
 	}
 }
+
+func TestParseRecipientMode(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", "test"},
+		{"  ", "test"},
+		{"prod", "test"},
+		{"invalid", "test"},
+		{"test", "test"},
+		{"production", "production"},
+		{"  PRODUCTION ", "production"},
+	}
+	for _, tc := range cases {
+		if got := parseRecipientMode(tc.in); got != tc.want {
+			t.Errorf("parseRecipientMode(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestProductionModeDispatchPolicy(t *testing.T) {
+	b := &Bridge{
+		cfg: Config{
+			WhatsAppRecipientMode: "production",
+			WhatsAppTestAllowlist: "",
+		},
+	}
+
+	// Unverified / arbitrary recipient must be blocked in production mode
+	if _, err := b.checkDispatchPolicy("919111111111", "Hello", false); !errors.Is(err, ErrNotAuthorized) {
+		t.Fatalf("expected ErrNotAuthorized for unverified recipient, got: %v", err)
+	}
+
+	// Backend-authorized consented patient allowed without allowlist
+	digits, err := b.checkDispatchPolicy("+91 9701942835", "Confirmed!", true)
+	if err != nil {
+		t.Fatalf("expected authorized production send to pass, got: %v", err)
+	}
+	if digits != "919701942835" {
+		t.Fatalf("unexpected digits: %q", digits)
+	}
+
+	// Duplicate body within 30s must be suppressed
+	if _, err := b.checkDispatchPolicy("919701942835", "Confirmed!", true); !errors.Is(err, ErrDuplicateMessage) {
+		t.Fatalf("expected ErrDuplicateMessage on repeat send, got: %v", err)
+	}
+
+	// Rate limit after 6 distinct messages in 60s
+	for i := 0; i < 5; i++ {
+		if _, err := b.checkDispatchPolicy("919701942835", "Msg "+string(rune('A'+i)), true); err != nil {
+			t.Fatalf("unexpected error on message %d: %v", i, err)
+		}
+	}
+	if _, err := b.checkDispatchPolicy("919701942835", "Msg limit", true); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("expected ErrRateLimited on 7th message in 60s, got: %v", err)
+	}
+}

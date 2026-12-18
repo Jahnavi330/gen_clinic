@@ -54,10 +54,13 @@ type Bridge struct {
 	lastError          string
 	connecting         bool
 
-	seenMu   sync.Mutex
-	seenMsgs map[string]time.Time
-	sentMu   sync.Mutex
-	sentIDs  map[string]time.Time
+	seenMu        sync.Mutex
+	seenMsgs      map[string]time.Time
+	sentMu        sync.Mutex
+	sentIDs       map[string]time.Time
+	rateMu        sync.Mutex
+	recipientHits map[string][]time.Time
+	recentBodies  map[string]time.Time
 }
 
 func NewBridge(ctx context.Context, cfg Config) (*Bridge, error) {
@@ -322,7 +325,19 @@ func (b *Bridge) Close() {
 	_ = b.container.Close()
 }
 
-var ErrBlockedByAllowlist = errors.New("recipient blocked by WHATSAPP_TEST_ALLOWLIST")
+var (
+	ErrBlockedByAllowlist = errors.New("recipient blocked by WHATSAPP_TEST_ALLOWLIST")
+	ErrNotAuthorized      = errors.New("message not authorized for production dispatch")
+	ErrRateLimited        = errors.New("recipient rate limit exceeded")
+	ErrDuplicateMessage   = errors.New("duplicate message suppressed")
+)
+
+func maskPhone(digits string) string {
+	if len(digits) <= 4 {
+		return "****"
+	}
+	return digits[:2] + "******" + digits[len(digits)-4:]
+}
 
 func isValidPhoneDigits(digits string) bool {
 	if len(digits) < 10 || len(digits) > 15 {
@@ -378,18 +393,79 @@ func isRecipientAllowedForAllowlist(phoneOrDigits, rawAllowlist string) (bool, s
 	return false, fmt.Sprintf("recipient %s is not in WHATSAPP_TEST_ALLOWLIST", digits)
 }
 
+func (b *Bridge) checkDispatchPolicy(phoneOrDigits, text string, authorizedByBackend bool) (string, error) {
+	digits := normalizeDigits(phoneOrDigits)
+	if !isValidPhoneDigits(digits) {
+		return "", fmt.Errorf("invalid recipient phone number")
+	}
+
+	mode := parseRecipientMode(b.cfg.WhatsAppRecipientMode)
+	if mode == "test" {
+		if allowed, reason := isRecipientAllowedForAllowlist(digits, b.cfg.WhatsAppTestAllowlist); !allowed {
+			return "", fmt.Errorf("%w: %s", ErrBlockedByAllowlist, reason)
+		}
+	} else {
+		if !authorizedByBackend {
+			return "", fmt.Errorf("%w: unverified recipient in production mode", ErrNotAuthorized)
+		}
+	}
+
+	b.rateMu.Lock()
+	defer b.rateMu.Unlock()
+
+	now := time.Now()
+	if b.recipientHits == nil {
+		b.recipientHits = make(map[string][]time.Time)
+	}
+	if b.recentBodies == nil {
+		b.recentBodies = make(map[string]time.Time)
+	}
+
+	// Duplicate body suppression within 30s for the same recipient
+	dupKey := digits + "|" + text
+	if prev, ok := b.recentBodies[dupKey]; ok && now.Sub(prev) < 30*time.Second {
+		return "", fmt.Errorf("%w: identical message sent recently to %s", ErrDuplicateMessage, maskPhone(digits))
+	}
+
+	// Per-recipient rate limit: max 6 messages per 60s
+	cutoff := now.Add(-60 * time.Second)
+	hits := b.recipientHits[digits]
+	kept := hits[:0]
+	for _, ts := range hits {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) >= 6 {
+		b.recipientHits[digits] = kept
+		return "", fmt.Errorf("%w: too many messages to %s", ErrRateLimited, maskPhone(digits))
+	}
+
+	b.recipientHits[digits] = append(kept, now)
+	b.recentBodies[dupKey] = now
+	if len(b.recentBodies) > 500 {
+		for k, ts := range b.recentBodies {
+			if now.Sub(ts) >= 30*time.Second {
+				delete(b.recentBodies, k)
+			}
+		}
+	}
+
+	return digits, nil
+}
+
 func (b *Bridge) SendText(ctx context.Context, phoneOrDigits, text string) (string, error) {
-	if allowed, reason := isRecipientAllowedForAllowlist(phoneOrDigits, b.cfg.WhatsAppTestAllowlist); !allowed {
-		return "", fmt.Errorf("%w: %s", ErrBlockedByAllowlist, reason)
+	return b.sendAuthorizedText(ctx, phoneOrDigits, text, false)
+}
+
+func (b *Bridge) sendAuthorizedText(ctx context.Context, phoneOrDigits, text string, authorizedByBackend bool) (string, error) {
+	digits, err := b.checkDispatchPolicy(phoneOrDigits, text, authorizedByBackend)
+	if err != nil {
+		return "", err
 	}
 
 	if !b.client.IsConnected() || !b.client.IsLoggedIn() {
 		return "", fmt.Errorf("WhatsApp client is not connected")
-	}
-
-	digits := normalizeDigits(phoneOrDigits)
-	if digits == "" {
-		return "", fmt.Errorf("invalid recipient phone number")
 	}
 
 	target := types.NewJID(digits, types.DefaultUserServer)
@@ -547,10 +623,10 @@ func (b *Bridge) handleIncomingMessage(evt *events.Message) {
 		return
 	}
 
-	if resp != nil && strings.TrimSpace(resp.ReplyText) != "" {
-		sentID, err := b.SendText(ctx, senderDigits, resp.ReplyText)
+	if resp != nil && resp.Authorized && strings.TrimSpace(resp.ReplyText) != "" {
+		sentID, err := b.sendAuthorizedText(ctx, senderDigits, resp.ReplyText, resp.Authorized)
 		if err != nil {
-			log.Printf("[Bridge] Failed to send AI reply: %v", err)
+			log.Printf("[Bridge Audit] Blocked/failed AI reply to %s: %v", maskPhone(senderDigits), err)
 			return
 		}
 		if resp.MessageID != "" {
@@ -627,18 +703,27 @@ func (b *Bridge) pollOnce(ctx context.Context) {
 		return
 	}
 
+	mode := parseRecipientMode(b.cfg.WhatsAppRecipientMode)
 	for _, job := range res.Jobs {
-		msgID, err := b.SendText(pollCtx, job.RecipientPhone, job.MessageBody)
+		if job.ID == "" || !job.Authorized {
+			log.Printf("[Bridge Audit] Skipping unverified job %q (%s) in mode=%s", job.ID, job.EventType, mode)
+			if job.ID != "" {
+				_ = b.api.AckJob(pollCtx, job.ID, "skipped", "", "Job missing backend authorization")
+			}
+			continue
+		}
+
+		msgID, err := b.sendAuthorizedText(pollCtx, job.RecipientPhone, job.MessageBody, job.Authorized)
 		if err != nil {
-			if errors.Is(err, ErrBlockedByAllowlist) {
-				log.Printf("[Bridge] Skipped job %s (%s): %v", job.ID, job.EventType, err)
+			if errors.Is(err, ErrBlockedByAllowlist) || errors.Is(err, ErrNotAuthorized) || errors.Is(err, ErrRateLimited) || errors.Is(err, ErrDuplicateMessage) {
+				log.Printf("[Bridge Audit] Skipped job %s (%s, mode=%s): %v", job.ID, job.EventType, mode, err)
 				_ = b.api.AckJob(pollCtx, job.ID, "skipped", "", err.Error())
 			} else {
-				log.Printf("[Bridge] Failed to send job %s: %v", job.ID, err)
+				log.Printf("[Bridge Audit] Failed job %s (%s, mode=%s): %v", job.ID, job.EventType, mode, err)
 				_ = b.api.AckJob(pollCtx, job.ID, "failed", "", err.Error())
 			}
 		} else {
-			log.Printf("[Bridge] Sent job %s (%s) -> msgID %s", job.ID, job.EventType, msgID)
+			log.Printf("[Bridge Audit] Sent job %s (%s, mode=%s, to=%s) -> msgID %s", job.ID, job.EventType, mode, maskPhone(normalizeDigits(job.RecipientPhone)), msgID)
 			_ = b.api.AckJob(pollCtx, job.ID, "sent", msgID, "")
 		}
 	}

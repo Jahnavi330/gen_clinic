@@ -3,9 +3,9 @@ import { jsonWithSession, requireAdminApi } from "@/lib/supabase/admin-api";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidUuid, sanitizeText, toWhatsAppDigits } from "@/lib/validation";
 import {
+  authorizeLiveRecipient,
   enqueueWhatsAppNotification,
   getClinicSettings,
-  isRecipientAllowedForLiveSend,
   resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
 
@@ -84,12 +84,16 @@ export async function POST(request: Request) {
       const settings = await getClinicSettings(supabase);
       const activeProvider = resolveActiveWhatsAppProvider(settings.whatsapp_provider);
       if (activeProvider !== "mock") {
-        const allowCheck = isRecipientAllowedForLiveSend(jobDigits);
-        if (!allowCheck.allowed) {
+        const authCheck = await authorizeLiveRecipient(supabase, {
+          phone: jobDigits,
+          bookingId: job.booking_id,
+          eventType: job.event_type,
+        });
+        if (!authCheck.allowed) {
           return jsonWithSession(
             {
               success: false,
-              message: allowCheck.reason ?? "Recipient blocked by WHATSAPP_TEST_ALLOWLIST.",
+              message: authCheck.reason ?? "Recipient blocked by WhatsApp recipient policy.",
             },
             auth.refreshedSession,
             403

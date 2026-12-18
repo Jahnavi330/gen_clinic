@@ -1,19 +1,15 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { toWhatsAppDigits } from "@/lib/validation";
 import { verifyBridgeSecret } from "@/lib/whatsapp/bridge-auth";
 import {
+  authorizeLiveRecipient,
   getClinicSettings,
-  isRecipientAllowedForLiveSend,
+  getWhatsAppRecipientMode,
+  logWhatsAppAudit,
   resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
-
-const BOOKING_CONSENT_EVENTS = new Set([
-  "APPOINTMENT_REQUESTED",
-  "APPOINTMENT_CONFIRMED",
-  "APPOINTMENT_RESCHEDULED",
-  "APPOINTMENT_REMINDER",
-]);
 
 export async function POST(request: Request) {
   const auth = verifyBridgeSecret(request);
@@ -86,18 +82,31 @@ export async function POST(request: Request) {
 
     const claimedJobs = [];
     for (const job of eligible) {
-      // Enforce WHATSAPP_TEST_ALLOWLIST at poll time
-      const allowCheck = isRecipientAllowedForLiveSend(job.recipient_phone);
-      if (!allowCheck.allowed) {
+      // Enforce recipient mode (test allowlist vs production booking/consent) at poll time
+      const authCheck = await authorizeLiveRecipient(supabase, {
+        phone: job.recipient_phone,
+        bookingId: job.booking_id,
+        eventType: job.event_type,
+      });
+      if (!authCheck.allowed) {
         await supabase
           .from("notification_jobs")
           .update({
             status: "skipped",
-            error_message: allowCheck.reason ?? "Blocked by test allowlist.",
+            error_message: authCheck.reason ?? "Blocked by recipient mode policy.",
             locked_at: null,
           })
           .eq("id", job.id)
           .in("status", ["queued", "failed"]);
+        logWhatsAppAudit({
+          action: "poll_skip",
+          mode: authCheck.mode,
+          eventType: job.event_type,
+          recipientPhone: job.recipient_phone,
+          bookingId: job.booking_id,
+          status: "skipped",
+          reason: authCheck.reason,
+        });
         continue;
       }
 
@@ -119,32 +128,22 @@ export async function POST(request: Request) {
           })
           .eq("id", job.id)
           .in("status", ["queued", "failed"]);
+        logWhatsAppAudit({
+          action: "poll_skip",
+          mode: authCheck.mode,
+          eventType: job.event_type,
+          recipientPhone: digits,
+          bookingId: job.booking_id,
+          status: "skipped",
+          reason: "Patient opted out",
+        });
         continue;
       }
 
-      // Enforce booking consent & non-cancelled status for appointment events
-      if (job.booking_id && BOOKING_CONSENT_EVENTS.has(job.event_type)) {
-        const { data: bookingRow } = await supabase
-          .from("bookings")
-          .select("status, whatsapp_consent")
-          .eq("id", job.booking_id)
-          .maybeSingle();
-
-        if (
-          bookingRow &&
-          (!bookingRow.whatsapp_consent || bookingRow.status === "cancelled")
-        ) {
-          await supabase
-            .from("notification_jobs")
-            .update({
-              status: "skipped",
-              error_message: "Booking cancelled or WhatsApp consent not granted.",
-              locked_at: null,
-            })
-            .eq("id", job.id)
-            .in("status", ["queued", "failed"]);
-          continue;
-        }
+      // Enforce per-recipient dispatch rate limit
+      const rate = checkRateLimit(`wa-poll-dispatch:${digits}`, 6, 60_000);
+      if (!rate.allowed) {
+        continue;
       }
 
       // Optimistic lock: only claim if still queued/failed
@@ -162,12 +161,25 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (locked) {
-        claimedJobs.push(locked);
+        claimedJobs.push({
+          ...locked,
+          booking_id: locked.booking_id ?? authCheck.resolvedBookingId ?? "",
+          authorized: true,
+        });
+        logWhatsAppAudit({
+          action: "poll_claim",
+          mode: authCheck.mode,
+          eventType: job.event_type,
+          recipientPhone: digits,
+          bookingId: locked.booking_id ?? authCheck.resolvedBookingId,
+          status: "processing",
+        });
       }
     }
 
     return NextResponse.json({
       success: true,
+      recipient_mode: getWhatsAppRecipientMode(),
       jobs: claimedJobs,
       command,
     });

@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  authorizeLiveRecipient,
   enqueueWhatsAppNotification,
+  getWhatsAppRecipientMode,
   isRecipientAllowedForLiveSend,
+  maskPhoneForAudit,
   parseWhatsAppTestAllowlist,
   resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
@@ -384,4 +387,119 @@ test("confirmBookingAndNotify enqueues APPOINTMENT_CONFIRMED when consented and 
       assert.equal(tables.notification_jobs.length, 1);
     }
   );
+});
+
+test("getWhatsAppRecipientMode defaults to test on missing or invalid values", () => {
+  assert.equal(getWhatsAppRecipientMode(undefined), "test");
+  assert.equal(getWhatsAppRecipientMode(""), "test");
+  assert.equal(getWhatsAppRecipientMode("prod"), "test");
+  assert.equal(getWhatsAppRecipientMode("invalid"), "test");
+  assert.equal(getWhatsAppRecipientMode("test"), "test");
+  assert.equal(getWhatsAppRecipientMode("production"), "production");
+  assert.equal(getWhatsAppRecipientMode("  PRODUCTION  "), "production");
+});
+
+test("production mode authorizes consented bookings and blocks arbitrary or unconsented recipients", async () => {
+  const { client, tables } = createMockSupabase({
+    bookings: [
+      {
+        id: "b-consented",
+        phone: "+91 9701942835",
+        whatsapp_number: "+91 9701942835",
+        whatsapp_consent: true,
+        status: "confirmed",
+        created_at: "2026-12-18T10:00:00Z",
+      },
+      {
+        id: "b-no-consent",
+        phone: "+91 9876543210",
+        whatsapp_number: null,
+        whatsapp_consent: false,
+        status: "pending",
+        created_at: "2026-12-18T10:00:00Z",
+      },
+      {
+        id: "b-cancelled",
+        phone: "+91 9999988888",
+        whatsapp_number: "+91 9999988888",
+        whatsapp_consent: true,
+        status: "cancelled",
+        created_at: "2026-12-18T10:00:00Z",
+      },
+    ],
+  });
+
+  await withEnv(
+    {
+      WHATSAPP_LIVE_ENABLED: "true",
+      WHATSAPP_MODE: "live",
+      WHATSAPP_PROVIDER: "whatsmeow",
+      WHATSAPP_RECIPIENT_MODE: "production",
+      WHATSAPP_TEST_ALLOWLIST: "",
+    },
+    async () => {
+      // Consented booking allowed without allowlist
+      const okAuth = await authorizeLiveRecipient(client, {
+        phone: "9701942835",
+      });
+      assert.equal(okAuth.allowed, true);
+      assert.equal(okAuth.mode, "production");
+      assert.equal(okAuth.resolvedBookingId, "b-consented");
+
+      // Unrelated personal number blocked
+      const unknownAuth = await authorizeLiveRecipient(client, {
+        phone: "919111111111",
+      });
+      assert.equal(unknownAuth.allowed, false);
+
+      // Booking without consent blocked
+      const noConsentAuth = await authorizeLiveRecipient(client, {
+        phone: "9876543210",
+        bookingId: "b-no-consent",
+      });
+      assert.equal(noConsentAuth.allowed, false);
+
+      // Cancelled booking blocked for reminders, allowed for cancellation notice
+      const cancelledReminder = await authorizeLiveRecipient(client, {
+        phone: "9999988888",
+        bookingId: "b-cancelled",
+        eventType: "APPOINTMENT_REMINDER",
+      });
+      assert.equal(cancelledReminder.allowed, false);
+
+      const cancelledNotice = await authorizeLiveRecipient(client, {
+        phone: "9999988888",
+        bookingId: "b-cancelled",
+        eventType: "APPOINTMENT_CANCELLED",
+      });
+      assert.equal(cancelledNotice.allowed, true);
+
+      // Arbitrary MANUAL_MESSAGE blocked in production mode
+      const arbitraryManual = await enqueueWhatsAppNotification(client, {
+        eventType: "MANUAL_MESSAGE",
+        idempotencyKey: "prod-manual-arbitrary",
+        recipientPhone: "919111111111",
+        messageBody: "Hello arbitrary",
+      });
+      assert.equal(arbitraryManual.status, "skipped");
+
+      // MANUAL_MESSAGE for consented patient allowed and linked to booking
+      const consentedManual = await enqueueWhatsAppNotification(client, {
+        eventType: "MANUAL_MESSAGE",
+        idempotencyKey: "prod-manual-consented",
+        recipientPhone: "9701942835",
+        messageBody: "Hello patient",
+      });
+      assert.equal(consentedManual.status, "queued");
+      const queuedJob = tables.notification_jobs.find(
+        (j) => j.idempotency_key === "prod-manual-consented"
+      );
+      assert.equal(queuedJob?.booking_id, "b-consented");
+    }
+  );
+});
+
+test("maskPhoneForAudit hides middle digits", () => {
+  assert.equal(maskPhoneForAudit("+91 9701942835"), "91******2835");
+  assert.equal(maskPhoneForAudit("123"), "****");
 });

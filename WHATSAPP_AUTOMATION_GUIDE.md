@@ -59,7 +59,8 @@ Add or update these variables in `.env.local` (for local testing) and in **Verce
 | `WHATSAPP_LIVE_ENABLED` | Yes | `.env.local` / Vercel | `false` (default) or `true` when ready for live sends |
 | `WHATSAPP_BRIDGE_SECRET` | Yes | `.env.local` / Vercel | Secret generated in Step 2 |
 | `WHATSAPP_BRIDGE_URL` | Optional | `.env.local` only | `http://localhost:8085` (leave blank on Vercel) |
-| `WHATSAPP_TEST_ALLOWLIST` | Optional | `.env.local` / Vercel | Comma-separated test digits, e.g. `919701942835` |
+| `WHATSAPP_RECIPIENT_MODE` | Optional | `.env.local` / Vercel | `test` (default, fail-closed allowlist) or `production` (consented bookings only) |
+| `WHATSAPP_TEST_ALLOWLIST` | Required in `test` mode | `.env.local` / Vercel | Comma-separated test digits, e.g. `919701942835` |
 | `WHATSAPP_AI_ENABLED` | Optional | `.env.local` / Vercel | `true` (default) |
 | `WHATSAPP_REMINDERS_ENABLED` | Optional | `.env.local` / Vercel | `false` (default) |
 
@@ -79,6 +80,7 @@ Edit `services/whatsapp-bridge/.env`:
 - `WHATSAPP_SESSION_DB_PATH=./data/whatsapp-session.db`
 - `POLL_INTERVAL_SECONDS=5`
 - `PRINT_QR_TERMINAL=true`
+- `WHATSAPP_RECIPIENT_MODE=test` (set to `production` only when ready for consented patient bookings; keep `test` + `WHATSAPP_TEST_ALLOWLIST` for restricted testing)
 
 ---
 
