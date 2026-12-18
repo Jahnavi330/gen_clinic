@@ -82,9 +82,21 @@ export function BookingForm() {
         typeof result.email_delivery_status === "string"
           ? result.email_delivery_status
           : "";
-      const targetUrl = emailStatus
-        ? `/thank-you?emailStatus=${encodeURIComponent(emailStatus)}`
-        : "/thank-you";
+      const waCode =
+        typeof result.whatsapp_verification_code === "string"
+          ? result.whatsapp_verification_code
+          : "";
+      const waVerifyUrl =
+        typeof result.whatsapp_verify_url === "string"
+          ? result.whatsapp_verify_url
+          : "";
+
+      const params = new URLSearchParams();
+      if (emailStatus) params.set("emailStatus", emailStatus);
+      if (waCode) params.set("waCode", waCode);
+      if (waVerifyUrl) params.set("waVerifyUrl", waVerifyUrl);
+      const query = params.toString();
+      const targetUrl = query ? `/thank-you?${query}` : "/thank-you";
 
       router.push(targetUrl);
     } catch (err) {

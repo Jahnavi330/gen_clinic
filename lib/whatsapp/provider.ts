@@ -122,7 +122,7 @@ export function isRecipientAllowedForLiveSend(
   }
   return {
     allowed: false,
-    reason: `Recipient ${digits} is not in WHATSAPP_TEST_ALLOWLIST.`,
+    reason: `Recipient ${maskPhoneForAudit(digits)} is not in WHATSAPP_TEST_ALLOWLIST.`,
   };
 }
 
@@ -140,6 +140,17 @@ export function maskPhoneForAudit(phone: string): string {
     return "****";
   }
   return `${digits.slice(0, 2)}******${digits.slice(-4)}`;
+}
+
+export function sanitizeAuditReason(reason?: string | null): string | null {
+  if (!reason) return null;
+  return reason.replace(/\+?\d[\d\s()-]{8,16}\d/g, (match) => {
+    const digits = toWhatsAppDigits(match);
+    if (digits.length >= 10 && digits.length <= 15) {
+      return maskPhoneForAudit(digits);
+    }
+    return match;
+  });
 }
 
 export function logWhatsAppAudit(event: {
@@ -161,7 +172,7 @@ export function logWhatsAppAudit(event: {
       recipientMasked: event.recipientPhone ? maskPhoneForAudit(event.recipientPhone) : null,
       bookingId: event.bookingId ?? null,
       status: event.status,
-      reason: event.reason ?? null,
+      reason: sanitizeAuditReason(event.reason),
     })
   );
 }
@@ -187,41 +198,37 @@ export async function findAuthorizedConsentedBookingForPhone(
   }
 
   if (bookingId) {
-    const { data: bookingRow } = await supabase
+    const { data: bookingRow, error: bookingErr } = await supabase
       .from("bookings")
-      .select("id, phone, whatsapp_number, whatsapp_consent, status")
+      .select("id, phone, whatsapp_number, whatsapp_consent, whatsapp_verified_at, whatsapp_verified_phone, status")
       .eq("id", bookingId)
       .maybeSingle();
 
-    if (!bookingRow) {
+    if (bookingErr || !bookingRow) {
       return {
         authorized: false,
         bookingId: null,
         status: null,
-        reason: "Referenced booking was not found.",
+        reason: bookingErr ? "Database error while verifying booking." : "Referenced booking was not found.",
       };
     }
 
-    if (!bookingRow.whatsapp_consent) {
+    if (!bookingRow.whatsapp_consent || !bookingRow.whatsapp_verified_at) {
       return {
         authorized: false,
         bookingId: bookingRow.id as string,
         status: (bookingRow.status as string) ?? null,
-        reason: "Patient has not granted WhatsApp consent on this booking.",
+        reason: "Patient has not completed WhatsApp consent verification for this booking.",
       };
     }
 
-    const bookingDigits = [
-      toWhatsAppDigits((bookingRow.whatsapp_number as string) || ""),
-      toWhatsAppDigits((bookingRow.phone as string) || ""),
-    ].filter(Boolean);
-
-    if (!bookingDigits.includes(digits)) {
+    const verifiedDigits = toWhatsAppDigits((bookingRow.whatsapp_verified_phone as string) || "");
+    if (!verifiedDigits || verifiedDigits !== digits) {
       return {
         authorized: false,
         bookingId: bookingRow.id as string,
         status: (bookingRow.status as string) ?? null,
-        reason: "Recipient phone does not match the booking's consented phone number.",
+        reason: "Destination phone does not match the verified WhatsApp number on this booking.",
       };
     }
 
@@ -233,24 +240,32 @@ export async function findAuthorizedConsentedBookingForPhone(
   }
 
   const normalized = normalizeIndianPhone(digits);
-  const { data: candidates } = await supabase
+  const { data: candidates, error: candidatesErr } = await supabase
     .from("bookings")
-    .select("id, phone, whatsapp_number, whatsapp_consent, status")
+    .select("id, phone, whatsapp_number, whatsapp_consent, whatsapp_verified_at, whatsapp_verified_phone, status")
     .eq("whatsapp_consent", true)
     .neq("status", "cancelled")
     .or(
-      `phone.eq.${normalized},whatsapp_number.eq.${normalized},phone.eq.${digits},whatsapp_number.eq.${digits}`
+      `whatsapp_verified_phone.eq.${digits},phone.eq.${normalized},whatsapp_number.eq.${normalized},phone.eq.${digits},whatsapp_number.eq.${digits}`
     )
     .order("created_at", { ascending: false })
     .limit(20);
 
+  if (candidatesErr) {
+    return {
+      authorized: false,
+      bookingId: null,
+      status: null,
+      reason: "Database error while checking authorized bookings.",
+    };
+  }
+
   const match = (candidates ?? []).find((row) => {
-    if (!row.whatsapp_consent || row.status === "cancelled") return false;
-    const rowDigits = [
-      toWhatsAppDigits((row.whatsapp_number as string) || ""),
-      toWhatsAppDigits((row.phone as string) || ""),
-    ].filter(Boolean);
-    return rowDigits.includes(digits);
+    if (!row.whatsapp_consent || !row.whatsapp_verified_at || row.status === "cancelled") {
+      return false;
+    }
+    const verifiedDigits = toWhatsAppDigits((row.whatsapp_verified_phone as string) || "");
+    return Boolean(verifiedDigits && verifiedDigits === digits);
   });
 
   if (!match) {

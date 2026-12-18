@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Phone } from "lucide-react";
+import { ArrowLeft, CheckCircle2, MessageCircle, Phone } from "lucide-react";
 import { CLINIC } from "@/lib/clinic";
 
 export const metadata: Metadata = {
@@ -16,6 +16,8 @@ export const metadata: Metadata = {
 type ThankYouPageProps = {
   searchParams?: Promise<{
     emailStatus?: string | string[];
+    waCode?: string | string[];
+    waVerifyUrl?: string | string[];
   }>;
 };
 
@@ -25,6 +27,16 @@ export default async function ThankYouPage({ searchParams }: ThankYouPageProps) 
   const emailStatus = Array.isArray(rawEmailStatus)
     ? rawEmailStatus[0]
     : rawEmailStatus;
+
+  const rawWaCode = resolvedParams?.waCode;
+  const waCode = Array.isArray(rawWaCode) ? rawWaCode[0] : rawWaCode;
+
+  const rawWaVerifyUrl = resolvedParams?.waVerifyUrl;
+  const waVerifyUrl = Array.isArray(rawWaVerifyUrl)
+    ? rawWaVerifyUrl[0]
+    : rawWaVerifyUrl;
+  const safeWaVerifyUrl =
+    waVerifyUrl && waVerifyUrl.startsWith("https://wa.me/") ? waVerifyUrl : null;
 
   const isEmailSent = emailStatus === "sent";
   const isEmailFailedOrSkipped =
@@ -71,6 +83,29 @@ export default async function ThankYouPage({ searchParams }: ThankYouPageProps) 
               </a>
             </p>
           </div>
+
+          {waCode && safeWaVerifyUrl && (
+            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-left">
+              <p className="text-sm font-bold text-emerald-950">
+                Verify your WhatsApp number to receive appointment updates
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-emerald-900">
+                Tap the button below to send your unique booking reference{" "}
+                <span className="font-mono font-bold">{waCode}</span> from your
+                WhatsApp number. Once verified, you will receive confirmation and
+                schedule updates automatically.
+              </p>
+              <a
+                href={safeWaVerifyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Verify &amp; Enable WhatsApp Updates</span>
+              </a>
+            </div>
+          )}
 
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <a

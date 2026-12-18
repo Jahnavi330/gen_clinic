@@ -8,7 +8,15 @@ import {
   maskPhoneForAudit,
   parseWhatsAppTestAllowlist,
   resolveActiveWhatsAppProvider,
+  sanitizeAuditReason,
 } from "@/lib/whatsapp/provider";
+import {
+  buildWhatsAppVerificationLink,
+  extractVerificationCode,
+  generateBookingVerificationCode,
+  getClinicWhatsAppPhone,
+  verifyPatientWhatsAppConsent,
+} from "@/lib/whatsapp/consent";
 import { confirmBookingAndNotify } from "@/lib/bookings/confirm";
 import type { BookingRecord } from "@/lib/types/database";
 
@@ -91,7 +99,7 @@ function createMockSupabase(initial?: Partial<Record<string, Row[]>>) {
         for (const row of matched) {
           Object.assign(row, updates);
         }
-        return { data: matched[0] ?? null, error: null };
+        return { data: matched, error: null };
       }
 
       return { data: matched, error: null };
@@ -407,6 +415,8 @@ test("production mode authorizes consented bookings and blocks arbitrary or unco
         phone: "+91 9701942835",
         whatsapp_number: "+91 9701942835",
         whatsapp_consent: true,
+        whatsapp_verified_at: "2026-12-18T10:05:00Z",
+        whatsapp_verified_phone: "919701942835",
         status: "confirmed",
         created_at: "2026-12-18T10:00:00Z",
       },
@@ -423,6 +433,8 @@ test("production mode authorizes consented bookings and blocks arbitrary or unco
         phone: "+91 9999988888",
         whatsapp_number: "+91 9999988888",
         whatsapp_consent: true,
+        whatsapp_verified_at: "2026-12-18T10:05:00Z",
+        whatsapp_verified_phone: "919999988888",
         status: "cancelled",
         created_at: "2026-12-18T10:00:00Z",
       },
@@ -499,7 +511,213 @@ test("production mode authorizes consented bookings and blocks arbitrary or unco
   );
 });
 
-test("maskPhoneForAudit hides middle digits", () => {
+test("maskPhoneForAudit and sanitizeAuditReason hide full phone numbers", () => {
   assert.equal(maskPhoneForAudit("+91 9701942835"), "91******2835");
   assert.equal(maskPhoneForAudit("123"), "****");
+  assert.equal(
+    sanitizeAuditReason("Recipient 919701942835 is not in WHATSAPP_TEST_ALLOWLIST."),
+    "Recipient 91******2835 is not in WHATSAPP_TEST_ALLOWLIST."
+  );
+  assert.equal(
+    sanitizeAuditReason("Failed for +91 9876543210 during dispatch"),
+    "Failed for 91******3210 during dispatch"
+  );
+});
+
+test("patient-initiated WhatsApp consent verification handles valid, mismatch, expired, and replay", async () => {
+  const code = generateBookingVerificationCode();
+  assert.match(code, /^GC-[A-F0-9]{8}$/);
+  assert.equal(extractVerificationCode(`CONFIRM ${code}`), code);
+
+  const link = buildWhatsAppVerificationLink({
+    clinicPhone: "+91 9701942835",
+    verificationCode: code,
+  });
+  assert.ok(link && link.startsWith("https://wa.me/919701942835?text="));
+
+  const now = new Date("2026-12-18T12:00:00Z");
+  const { client, tables } = createMockSupabase({
+    bookings: [
+      {
+        id: "b-verify-1",
+        full_name: "Meera",
+        phone: "+91 9701942835",
+        whatsapp_number: "+91 9701942835",
+        whatsapp_consent: false,
+        whatsapp_verification_code: code,
+        whatsapp_verification_expires_at: "2026-12-19T12:00:00Z",
+        whatsapp_verified_at: null,
+        status: "pending",
+      },
+      {
+        id: "b-expired",
+        full_name: "Expired",
+        phone: "+91 9876543210",
+        whatsapp_number: "+91 9876543210",
+        whatsapp_consent: false,
+        whatsapp_verification_code: "GC-DEAD0001",
+        whatsapp_verification_expires_at: "2026-12-18T11:00:00Z",
+        whatsapp_verified_at: null,
+        status: "pending",
+      },
+    ],
+  });
+
+  // 1. Incorrect sender number is rejected
+  const mismatch = await verifyPatientWhatsAppConsent(client, {
+    senderPhone: "919111111111",
+    messageText: `CONFIRM ${code}`,
+    now,
+  });
+  assert.equal(mismatch.matched, true);
+  if (mismatch.matched) {
+    assert.equal(mismatch.verified, false);
+    if (!mismatch.verified) assert.equal(mismatch.senderMismatch, true);
+  }
+
+  // 2. Expired reference is rejected
+  const expired = await verifyPatientWhatsAppConsent(client, {
+    senderPhone: "919876543210",
+    messageText: "CONFIRM GC-DEAD0001",
+    now,
+  });
+  assert.equal(expired.matched, true);
+  if (expired.matched) {
+    assert.equal(expired.verified, false);
+    if (!expired.verified) assert.equal(expired.expired, true);
+  }
+
+  // 3. Matching sender verifies consent
+  const valid = await verifyPatientWhatsAppConsent(client, {
+    senderPhone: "919701942835",
+    messageText: `CONFIRM ${code}`,
+    now,
+  });
+  assert.equal(valid.matched, true);
+  if (valid.matched) {
+    assert.equal(valid.verified, true);
+  }
+  assert.equal(tables.bookings[0].whatsapp_consent, true);
+  assert.ok(tables.bookings[0].whatsapp_verified_at);
+
+  // 4. Replay attempt with same code is rejected
+  const replay = await verifyPatientWhatsAppConsent(client, {
+    senderPhone: "919701942835",
+    messageText: `CONFIRM ${code}`,
+    now,
+  });
+  assert.equal(replay.matched, true);
+  if (replay.matched) {
+    assert.equal(replay.verified, false);
+    if (!replay.verified) assert.equal(replay.replay, true);
+  }
+});
+
+test("consent verification rejects bare code, missing/invalid expiry, and preserves opt-out", async () => {
+  assert.equal(extractVerificationCode("GC-AABBCCDD"), null);
+  assert.equal(extractVerificationCode("confirm GC-AABBCCDD"), "GC-AABBCCDD");
+  assert.equal(getClinicWhatsAppPhone("invalid"), null);
+  assert.equal(getClinicWhatsAppPhone("9701942835"), "919701942835");
+  assert.equal(buildWhatsAppVerificationLink({ clinicPhone: "bad", verificationCode: "GC-AABBCCDD" }), null);
+
+  const now = new Date("2026-12-18T12:00:00Z");
+  const { client, tables } = createMockSupabase({
+    bookings: [
+      {
+        id: "b-no-exp",
+        full_name: "NoExp",
+        phone: "+91 9701942835",
+        whatsapp_number: "+91 9701942835",
+        whatsapp_consent: false,
+        whatsapp_verification_code: "GC-11112222",
+        whatsapp_verification_expires_at: null,
+        whatsapp_verified_at: null,
+        status: "pending",
+      },
+      {
+        id: "b-optout",
+        full_name: "OptOut",
+        phone: "+91 9876543210",
+        whatsapp_number: "+91 9876543210",
+        whatsapp_consent: false,
+        whatsapp_verification_code: "GC-33334444",
+        whatsapp_verification_expires_at: "2026-12-19T12:00:00Z",
+        whatsapp_verified_at: null,
+        status: "pending",
+      },
+    ],
+    whatsapp_conversations: [{ phone_key: "919876543210", opted_out: true }],
+  });
+
+  const missingExp = await verifyPatientWhatsAppConsent(client, {
+    senderPhone: "919701942835",
+    messageText: "CONFIRM GC-11112222",
+    now,
+  });
+  assert.equal(missingExp.matched, true);
+  if (missingExp.matched && !missingExp.verified) {
+    assert.equal(missingExp.expired, true);
+  }
+
+  const optOutVerify = await verifyPatientWhatsAppConsent(client, {
+    senderPhone: "919876543210",
+    messageText: "CONFIRM GC-33334444",
+    now,
+  });
+  assert.equal(optOutVerify.matched, true);
+  if (optOutVerify.matched) {
+    assert.equal(optOutVerify.verified, true);
+  }
+  assert.equal(tables.whatsapp_conversations[0].opted_out, true);
+});
+
+test("concurrent verification allows only one winner and DB errors never return verified:true", async () => {
+  const { client } = createMockSupabase({
+    bookings: [
+      {
+        id: "b-race",
+        full_name: "Race",
+        phone: "+91 9701942835",
+        whatsapp_number: "+91 9701942835",
+        whatsapp_consent: false,
+        whatsapp_verification_code: "GC-55556666",
+        whatsapp_verification_expires_at: "2026-12-19T12:00:00Z",
+        whatsapp_verified_at: null,
+        status: "pending",
+      },
+    ],
+  });
+
+  const [r1, r2] = await Promise.all([
+    verifyPatientWhatsAppConsent(client, {
+      senderPhone: "919701942835",
+      messageText: "CONFIRM GC-55556666",
+    }),
+    verifyPatientWhatsAppConsent(client, {
+      senderPhone: "919701942835",
+      messageText: "CONFIRM GC-55556666",
+    }),
+  ]);
+
+  const verifiedCount = [r1, r2].filter((r) => r.matched && r.verified).length;
+  assert.equal(verifiedCount, 1);
+
+  const failingQuery = {
+    select: () => failingQuery,
+    eq: () => failingQuery,
+    maybeSingle: () => Promise.resolve({ data: null, error: { message: "DB down" } }),
+  };
+  const failingClient = {
+    from: () => failingQuery,
+  } as unknown as Parameters<typeof verifyPatientWhatsAppConsent>[0];
+
+  const dbErrRes = await verifyPatientWhatsAppConsent(failingClient, {
+    senderPhone: "919701942835",
+    messageText: "CONFIRM GC-55556666",
+  });
+  assert.equal(dbErrRes.matched, true);
+  if (dbErrRes.matched) {
+    assert.equal(dbErrRes.verified, false);
+    if (!dbErrRes.verified) assert.equal(dbErrRes.dbError, true);
+  }
 });

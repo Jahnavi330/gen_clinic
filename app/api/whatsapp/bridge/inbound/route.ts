@@ -7,12 +7,19 @@ import {
   type BotState,
 } from "@/lib/whatsapp/ai-receptionist";
 import { verifyBridgeSecret } from "@/lib/whatsapp/bridge-auth";
+import { verifyPatientWhatsAppConsent } from "@/lib/whatsapp/consent";
 import {
   authorizeLiveRecipient,
+  enqueueWhatsAppNotification,
   getClinicSettings,
+  getWhatsAppRecipientMode,
   logWhatsAppAudit,
   resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
+import {
+  buildAppointmentConfirmedMessage,
+  buildAppointmentRequestedMessage,
+} from "@/lib/whatsapp/templates";
 
 export async function POST(request: Request) {
   const auth = verifyBridgeSecret(request);
@@ -92,6 +99,108 @@ export async function POST(request: Request) {
 
     const settings = await getClinicSettings(supabase);
     const activeProvider = resolveActiveWhatsAppProvider(settings.whatsapp_provider);
+    const recipientMode = getWhatsAppRecipientMode();
+
+    // Patient-initiated WhatsApp consent verification via unique expiring booking reference
+    const verification = await verifyPatientWhatsAppConsent(supabase, {
+      senderPhone: digits,
+      messageText: text,
+    });
+    if (verification.matched) {
+      if (verification.verified) {
+        const verifyAuth = await authorizeLiveRecipient(supabase, {
+          phone: digits,
+          bookingId: verification.bookingId,
+        });
+        const canReply = activeProvider === "whatsmeow" && verifyAuth.allowed;
+        const confirmText = `Thank you, ${verification.patientName}! Your WhatsApp number is now verified for ${settings.clinic_name} appointment updates.`;
+
+        await supabase.from("whatsapp_messages").insert({
+          booking_id: verification.bookingId,
+          patient_name: verification.patientName,
+          patient_phone: digits,
+          direction: "outbound",
+          message_type: "text",
+          message_body: confirmText,
+          status: canReply ? "queued" : "skipped",
+          sender_type: "system",
+          is_read: true,
+          is_simulated: false,
+          message_provider: activeProvider,
+        });
+
+        // Enqueue the appropriate appointment acknowledgement based on current booking status
+        if (verification.bookingStatus === "confirmed") {
+          const ackBody = buildAppointmentConfirmedMessage({
+            patientName: verification.patientName,
+            clinicName: settings.clinic_name,
+            confirmedDate: verification.confirmedDate || verification.preferredDate,
+            confirmedTime: verification.confirmedTime || verification.preferredTime,
+            doctorName: verification.doctorName,
+            arrivalMinutesBefore: settings.arrival_minutes_before,
+          });
+          await enqueueWhatsAppNotification(supabase, {
+            eventType: "APPOINTMENT_CONFIRMED",
+            idempotencyKey: `confirmed-post-verify:${verification.bookingId}`,
+            bookingId: verification.bookingId,
+            leadId: verification.leadId,
+            recipientPhone: digits,
+            recipientName: verification.patientName,
+            messageBody: ackBody,
+            dbProvider: settings.whatsapp_provider,
+          });
+        } else if (verification.bookingStatus === "pending") {
+          const ackBody = buildAppointmentRequestedMessage({
+            patientName: verification.patientName,
+            clinicName: settings.clinic_name,
+            requestedDate: verification.preferredDate,
+            requestedTime: verification.preferredTime,
+          });
+          await enqueueWhatsAppNotification(supabase, {
+            eventType: "APPOINTMENT_REQUESTED",
+            idempotencyKey: `requested:${verification.bookingId}`,
+            bookingId: verification.bookingId,
+            leadId: verification.leadId,
+            recipientPhone: digits,
+            recipientName: verification.patientName,
+            messageBody: ackBody,
+            dbProvider: settings.whatsapp_provider,
+          });
+        }
+
+        logWhatsAppAudit({
+          action: "consent_verified",
+          mode: recipientMode,
+          recipientPhone: digits,
+          bookingId: verification.bookingId,
+          status: canReply ? "queued" : "skipped",
+        });
+
+        return NextResponse.json({
+          success: true,
+          reply_text: canReply ? confirmText : "",
+          authorized: canReply,
+          consent_verified: true,
+        });
+      }
+
+      logWhatsAppAudit({
+        action: "consent_verification_failed",
+        mode: recipientMode,
+        recipientPhone: digits,
+        bookingId: booking?.id ?? null,
+        status: "skipped",
+        reason: verification.reason,
+      });
+
+      return NextResponse.json({
+        success: true,
+        reply_text: "",
+        authorized: false,
+        consent_verified: false,
+      });
+    }
+
     const authCheck = await authorizeLiveRecipient(supabase, {
       phone: digits,
       bookingId: booking?.id ?? null,

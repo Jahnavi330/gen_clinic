@@ -137,6 +137,10 @@ export interface BookingRecord {
   whatsapp_read_at?: string | null;
   whatsapp_consent?: boolean;
   whatsapp_number?: string | null;
+  whatsapp_verification_code?: string | null;
+  whatsapp_verification_expires_at?: string | null;
+  whatsapp_verified_at?: string | null;
+  whatsapp_verified_phone?: string | null;
   confirmed_date?: string | null;
   confirmed_time?: string | null;
   previous_date?: string | null;
