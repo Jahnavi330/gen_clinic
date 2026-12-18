@@ -1,174 +1,103 @@
-# GenClinic Demo Dental & Aesthetic Clinic
+# GenClinic
 
-> **Disclaimer:** GenClinic is an independent educational software demonstration. It is not affiliated with any real healthcare provider. No real medical appointments are accepted through this platform.
+GenClinic is a dental and aesthetic clinic website with appointment requests, an admin dashboard, and email automation. It uses Next.js, TypeScript, Tailwind CSS, Supabase, and Google Apps Script.
 
----
+Development has reached the email automation stage. Real delivery depends on the deployed configuration and must be tested end to end: a successful deployment or saved booking alone does not prove an email arrived.
 
-## Phase 4.1 Overview
+## Features
 
-GenClinic is a full-stack **Next.js App Router + TypeScript + Tailwind CSS + Supabase** portfolio application demonstrating:
-- Synthetic appointment booking & contact enquiry workflows
-- Protected clinic Admin Dashboard (`/admin`, `/admin/bookings`, `/admin/leads`, `/admin/messages`, `/admin/conversations`)
-- Dual-mode **WhatsApp Automation** (`WHATSAPP_MODE=mock` vs `WHATSAPP_MODE=live`)
-- Dual-mode **Email Automation** (`EMAIL_MODE=mock` vs `EMAIL_MODE=live` via Google Apps Script)
-- Complete **WhatsApp Demo Mode Simulator** so the entire confirmation, 24-hour customer service window, inbound patient reply, and delivery status lifecycle can be demonstrated and tested without Meta Business verification, error `131031`, or paid messaging APIs.
+- Responsive pages for services, pricing, testimonials, FAQs, and contact information.
+- Appointment and contact forms with server-side validation, rate limiting, and a honeypot field.
+- Supabase storage for bookings, linked leads, and contact messages.
+- An authenticated dashboard for managing bookings, leads, and messages.
+- Google Apps Script notifications for the clinic and, when an email address is supplied, patient acknowledgements. Appointment requests remain pending until confirmed.
+- A follow-up digest function that can be scheduled through Apps Script.
+- Simulated email mode and optional developer test-inbox routing.
 
----
+## Email workflow
 
-## Mock vs. Live Operating Modes
+The booking or contact API validates and saves the request in Supabase, then calls the server-side email dispatcher. In live mode, the dispatcher sends it to a Google Apps Script web app, which checks a shared secret before sending notifications. The app records an email delivery status. A booking can be saved even when email fails, so check delivery separately.
 
-### 1. WhatsApp Operating Modes (`WHATSAPP_MODE`)
-- **`WHATSAPP_MODE=mock` (Default when missing):**
-  - Uses `MockWhatsAppProvider` (`lib/whatsapp/providers/mock-provider.ts`).
-  - Makes **zero** calls to Meta Graph API and requires **no** `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, or approved Meta templates.
-  - Generates unique `mock_wamid_*` IDs and stores simulated messages in `whatsapp_messages` with `is_simulated = true` and `message_provider = 'mock'`.
-  - Enables admin-only demo controls in `/admin/conversations` and `/admin/bookings/[id]` (Simulate Patient Message, 24h Window Open/Expired toggles, Delivered/Read/Failure/Retry status transitions, Seed Demo Scenarios, Reset Demo Data).
-  - Disables external `tel:` and `wa.me` links and rejects public webhook requests on `/api/whatsapp/webhook`.
-- **`WHATSAPP_MODE=live`:**
-  - Uses `LiveWhatsAppProvider` (`lib/whatsapp/providers/live-provider.ts`) backed by the official Meta WhatsApp Cloud API (`v21.0`).
-  - **Never** silently falls back to mock mode when a live request fails.
-  - Blocks simulated demo bookings/messages from being dispatched via the live provider and disables demo window/status overrides.
+Set `EMAIL_MODE` explicitly:
 
-### 2. Email Operating Modes (`EMAIL_MODE`)
-- **`EMAIL_MODE=mock` (Default when missing):**
-  - Never emails real patients or external clinics.
-  - Simulates patient acknowledgements (preserving *"Your appointment is not yet confirmed. Our team will contact you to confirm."*) and marks records with `email_delivery_status = 'simulated'` and `email_is_simulated = true`.
-  - **Optional Developer Test Email:** Set `DEMO_EMAIL_SEND_ENABLED=true` and `DEMO_TEST_EMAIL=<your-test-inbox>` (along with Apps Script credentials) to route demo emails exclusively to your developer-owned test inbox.
-- **`EMAIL_MODE=live`:**
-  - Dispatches notifications via Google Apps Script Web App (`apps-script/Code.gs`).
+- `mock` simulates email without sending to the patient or clinic. With `DEMO_EMAIL_SEND_ENABLED=true`, a valid `DEMO_TEST_EMAIL`, and Apps Script credentials, it attempts to route test email to that inbox.
+- `live` sends through the configured Apps Script web app; its URL and shared secret are required.
 
----
+If `EMAIL_MODE` is missing or unrecognized, the current dispatcher selects live mode when both Apps Script settings exist, and mock mode otherwise. Explicit configuration avoids surprises.
 
-## Supabase Database Migrations
+## Local setup
 
-Run all 4 idempotent SQL migrations in order in **Supabase Dashboard → SQL Editor → New query**:
+1. Install dependencies and create a local environment file:
 
-1. [`supabase/migrations/20261129_001_phase2_schema.sql`](./supabase/migrations/20261129_001_phase2_schema.sql) — Base `leads`, `bookings`, `contact_messages` tables, triggers, and RLS.
-2. [`supabase/migrations/20261129_002_phase3_email_automation.sql`](./supabase/migrations/20261129_002_phase3_email_automation.sql) — Email automation tracking columns.
-3. [`supabase/migrations/20261201_003_phase4_whatsapp_automation.sql`](./supabase/migrations/20261201_003_phase4_whatsapp_automation.sql) — Booking confirmation fields, `whatsapp_messages`, `whatsapp_templates`, and RLS.
-4. [`supabase/migrations/20261201_004_phase4_1_whatsapp_demo_mode.sql`](./supabase/migrations/20261201_004_phase4_1_whatsapp_demo_mode.sql) — Demo isolation (`is_simulated`, `message_provider`, `simulated_at`, `demo_session_id`), status timestamps (`sent_at`, `delivered_at`, `read_at`, `failed_at`), `'simulated'` email delivery status, and `whatsapp_demo_windows` table with RLS.
+   ```bash
+   npm install
+   cp .env.example .env.local
+   ```
 
-> Ensure you also create an Admin user in **Supabase Dashboard → Authentication → Users** so you can sign in at `/admin/login`.
+   In PowerShell, use `Copy-Item .env.example .env.local`.
 
----
+2. Configure Supabase in `.env.local`. For local testing, set `EMAIL_MODE=mock` and `DEMO_EMAIL_SEND_ENABLED=false`.
+3. Run `npm run dev` and open [http://localhost:3000](http://localhost:3000).
 
-## Environment Variables Configuration
+Never commit `.env.local` or credentials. The example environment file retains historical WhatsApp settings; they are not required by the current email workflow.
 
-Copy `.env.example` to `.env.local` for local development (never commit `.env.local`).
+## Database and admin setup
 
-| Variable Name | Scope | Default / Example | Purpose |
-|---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | Public & Server | `http://localhost:3000` | Canonical site URL |
-| `NEXT_PUBLIC_SUPABASE_URL` | Public & Server | `https://xyz.supabase.co` | Supabase project URL |
-| `SUPABASE_SECRET_KEY` | **Server-Only** | `sb_secret_...` | Service role / secret key for admin & webhook APIs |
-| `SUPABASE_ANON_KEY` | **Server-Only** | `sb_publishable_...` | Supabase Auth verification key |
-| `WHATSAPP_MODE` | **Server-Only** | `mock` | `mock` (demo simulator) or `live` (Meta Cloud API) |
-| `WHATSAPP_TOKEN` | **Server-Only** | *(Optional in mock)* | Meta System User access token (required for `live`) |
-| `WHATSAPP_PHONE_NUMBER_ID` | **Server-Only** | *(Optional in mock)* | Meta Phone Number ID (required for `live`) |
-| `WHATSAPP_VERIFY_TOKEN` | **Server-Only** | *(Optional in mock)* | Webhook verify token (required for `live`) |
-| `WHATSAPP_APP_SECRET` | **Server-Only** | *(Optional)* | Meta App Secret for `X-Hub-Signature-256` check |
-| `WHATSAPP_CONFIRMATION_TEMPLATE_NAME` | **Server-Only** | `appointment_confirmation` | Approved template name |
-| `WHATSAPP_TEMPLATE_LANGUAGE` | **Server-Only** | `en` | Template language code |
-| `EMAIL_MODE` | **Server-Only** | `mock` | `mock` (simulated) or `live` (Apps Script) |
-| `DEMO_EMAIL_SEND_ENABLED` | **Server-Only** | `false` | Opt-in test email routing in mock mode |
-| `DEMO_TEST_EMAIL` | **Server-Only** | `""` | Developer test email used only if `DEMO_EMAIL_SEND_ENABLED=true` |
-| `APPS_SCRIPT_WEB_APP_URL` | **Server-Only** | *(Optional in mock)* | Google Apps Script `/exec` URL |
-| `APPS_SCRIPT_SHARED_SECRET` | **Server-Only** | *(Optional in mock)* | Apps Script shared secret |
-| `ADMIN_DASHBOARD_URL` | **Server-Only** | `https://your-app.vercel.app/admin` | Admin dashboard link |
+Create a Supabase project and run the migrations in order in the Supabase SQL editor:
 
----
+1. [Base schema](./supabase/migrations/20261129_001_phase2_schema.sql) — tables, indexes, triggers, and row-level security.
+2. [Email automation](./supabase/migrations/20261129_002_phase3_email_automation.sql) — email tracking fields.
+3. [Phase 4 historical migration](./supabase/migrations/20261201_003_phase4_whatsapp_automation.sql).
+4. [Phase 4.1 historical migration](./supabase/migrations/20261201_004_phase4_1_whatsapp_demo_mode.sql).
 
-## Local Development Setup
+The last two migrations also supply booking confirmation and email simulation fields used by the current app. Do not skip them in a fresh database without replacing those dependencies. Existing data is not removed by this documentation update.
 
-```bash
-npm install
-cp .env.example .env.local
-# Fill in NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_ANON_KEY
-# Keep WHATSAPP_MODE=mock and EMAIL_MODE=mock
-npm run dev
-```
+Create an admin user in Supabase Authentication, then sign in at `/admin/login`. The protected dashboard contains bookings, leads, and contact messages.
 
-Run checks locally:
+## Environment variables
+
+Set these in `.env.local` or the appropriate Vercel environment. Keep server-only values private.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Public website URL used for metadata and links. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL. |
+| `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for database operations. |
+| `SUPABASE_ANON_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable/anon key used for authentication. |
+| `EMAIL_MODE` | Explicitly select `mock` or `live`. |
+| `APPS_SCRIPT_WEB_APP_URL` | Server-only Apps Script web app URL ending in `/exec`. |
+| `APPS_SCRIPT_SHARED_SECRET` | Server-only secret matching the Apps Script property exactly. |
+| `ADMIN_DASHBOARD_URL` | Admin dashboard link included in notifications. |
+| `DEMO_EMAIL_SEND_ENABLED`, `DEMO_TEST_EMAIL` | Optional test-inbox routing in mock mode. |
+
+Production and Preview can have different values in Vercel. A variable change requires a new deployment to take effect.
+
+## Google Apps Script setup
+
+1. Create or open the intended Apps Script project. The repository contains [apps-script/Code.gs](./apps-script/Code.gs) and a root [Code.gs](./Code.gs) copy. Check the version already deployed before replacing an existing script.
+2. In **Project Settings → Script Properties**, configure `APPS_SCRIPT_SHARED_SECRET` and `CLINIC_OWNER_EMAIL`. The follow-up digest also needs `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`), and `ADMIN_DASHBOARD_URL` as appropriate.
+3. Deploy the intended version as a web app, authorize the required Google services, and set its `/exec` URL in Vercel. The Apps Script property and Vercel's Production shared secret must match. Never publish their values in GitHub, chat, or screenshots.
+4. For the follow-up digest, add a time-driven trigger for `sendDailyFollowUpDigest`, checking the project time zone and trigger schedule.
+5. When script code changes, update the web app deployment to the intended version; saving editor code alone does not update a versioned deployment.
+
+## Deploying to Vercel
+
+Connect Vercel to the intended repository and production branch, configure Production variables, and deploy. A fork is a separate repository: changes pushed to the original do not automatically update the fork. Sync or merge the original branch into the fork before expecting a Git-triggered deployment from it. A redeploy rebuilds the selected deployment's source, so check its **Source** commit as well as its status.
+
+## Testing and troubleshooting
+
+1. Submit a test booking using an inbox you control. Confirm that it appears in the admin dashboard and remains pending until confirmed.
+2. Check the admin inbox and test patient inbox, including spam. An acknowledgement is not an appointment confirmation.
+3. Check `email_delivery_status` and, when applicable, `acknowledgement_email_sent_at` in Supabase. `simulated`, `skipped`, and `failed` do not mean real delivery; even `sent` should be verified in both inboxes.
+4. If delivery fails, inspect Vercel runtime logs for `/api/booking` or `/api/contact` and Apps Script **Executions**. An `Invalid shared secret` error means the deployed app's secret does not match the property expected by the web app, or that property is missing. Verify the intended script deployment and update the Production value privately, then redeploy Vercel.
+5. If the admin email is missing, check the deployed script's recipient configuration and authorization. If the patient email is missing, verify the supplied address and inspect the script execution. Use test data rather than real patient information when troubleshooting.
+
+## Development checks
+
 ```bash
 npx tsc --noEmit
 npm run lint
 npm run build
 ```
 
----
-
-## Vercel Deployment Instructions
-
-1. Push your repository to GitHub (never commit `.env.local`).
-2. Import the project into **Vercel**.
-3. Under **Project Settings → Environment Variables**, configure your Supabase variables plus:
-   - `WHATSAPP_MODE=mock`
-   - `EMAIL_MODE=mock`
-   - `DEMO_EMAIL_SEND_ENABLED=false`
-   - `WHATSAPP_CONFIRMATION_TEMPLATE_NAME=appointment_confirmation`
-   - `WHATSAPP_TEMPLATE_LANGUAGE=en`
-   - `ADMIN_DASHBOARD_URL=https://<your-vercel-domain>/admin`
-4. Deploy (or **Redeploy** after modifying environment variables).
-
----
-
-## Demo Data Setup & Simulation Testing
-
-### 1. Seed & Reset Demo Scenarios
-1. Sign in at `/admin/login`.
-2. On `/admin` or `/admin/conversations`, click **Seed Demo Scenarios** to idempotently create 5 fictional scenarios:
-   - New appointment request (pending + unread inbound message)
-   - Pricing enquiry (lead + unread inbound question)
-   - Appointment confirmation (confirmed + simulated read confirmation + patient reply)
-   - Appointment rescheduling (rescheduled + inbound reschedule message)
-   - Failed WhatsApp delivery (ready to test Retry)
-3. Click **Reset Demo Data** (with confirmation dialog) at any time to delete only rows marked `is_simulated = true`. Real non-demo records are never touched.
-
-### 2. End-to-End WhatsApp Simulation Testing Checklist
-- [ ] **1.** Visit `/book`, click **Fill Synthetic Demo Data**, and submit a fictional booking.
-- [ ] **2.** Confirm the row is saved in Supabase `bookings` with `is_simulated = true` and `email_delivery_status = 'simulated'`.
-- [ ] **3.** View the new booking in `/admin` and `/admin/bookings`.
-- [ ] **4.** Open `/admin/bookings/[id]` and click **Confirm Booking** (confirm dialog).
-- [ ] **5.** Verify status becomes `confirmed`, `confirmed_at` / `confirmed_by` are set, and a simulated outbound confirmation appears with unique `mock_wamid_*` ID.
-- [ ] **6.** Open `/admin/conversations` and verify the simulated confirmation message appears with a **SIMULATED** badge.
-- [ ] **7.** Click **Simulate Delivered** and **Simulate Read** to verify delivery status and timestamps update in Supabase.
-- [ ] **8.** Click **Simulate Patient Message**, choose an example (e.g., *"What is the consultation fee?"*), and submit.
-- [ ] **9.** Verify the unread counter increments and the inbound message appears immediately.
-- [ ] **10.** Verify the simulated 24-hour customer service window opens automatically.
-- [ ] **11.** Send a simulated admin reply from the composer and verify it is stored in `whatsapp_messages`.
-- [ ] **12.** Click **Simulate Expired Window** and verify the free-form reply input is disabled with *"The 24-hour WhatsApp reply window has closed. Send an approved template message instead."* (and `POST /api/admin/conversations/reply` rejects with `403`).
-- [ ] **13.** Click **Send appointment confirmation** while window is expired and verify the simulated template message succeeds.
-- [ ] **14.** Click **Simulate Failure**, verify the error message & `failed` status are recorded, then click **Retry** to verify recovery.
-- [ ] **15.** Confirm zero requests are sent to Meta Graph API or real email addresses in mock mode.
-- [ ] **16.** Confirm unauthenticated requests to `/api/admin/*` return `401`.
-- [ ] **17.** Run **Reset Demo Data** and verify only `is_simulated = true` rows are deleted.
-
----
-
-## Security & Privacy Limitations
-
-- **Educational Portfolio Project:** GenClinic Demo is not affiliated with any real dental clinic. Public forms display privacy notices and synthetic data helpers; users must not submit real personal or medical information.
-- **No Unofficial Libraries:** Uses only an internal mock provider (`WHATSAPP_MODE=mock`) or the official Meta WhatsApp Cloud API (`WHATSAPP_MODE=live`). No WhatsApp Web scraping or unofficial libraries are used.
-- **Strict Isolation:** Demo controls (`/api/admin/demo/*`) are blocked when `WHATSAPP_MODE=live` and refuse to modify records where `is_simulated = false`. Public webhook endpoints reject requests in `mock` mode and reject simulated payloads in `live` mode.
-- **Server-Only Secrets:** Supabase service keys, Meta tokens, and Apps Script secrets are read exclusively in server-side modules and never exposed to client bundles.
-
----
-
-## Future Authorized Live Meta Integration
-
-When ready to switch from `mock` to `live` with an approved Meta Business Portfolio:
-1. Create a Meta Business App with the **WhatsApp** product and obtain a permanent System User `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`.
-2. Create and submit the `appointment_confirmation` `UTILITY` template in Meta WhatsApp Manager.
-3. Configure Meta Webhook Callback URL (`https://<domain>/api/whatsapp/webhook`), `WHATSAPP_VERIFY_TOKEN`, and `WHATSAPP_APP_SECRET`, subscribing to `messages`.
-4. Update Vercel environment variables: set `WHATSAPP_MODE=live` and add the Meta credentials, then redeploy.
-
----
-
-## Phase 5 Roadmap — AI-Assisted WhatsApp Automation
-
-Clean interfaces and conversation context loaders are prepared in [`lib/whatsapp/ai-ready.ts`](./lib/whatsapp/ai-ready.ts) for Phase 5:
-- Automatic intent classification (booking, pricing FAQ, hours, reschedule, cancellation, complaint)
-- FAQ-grounded draft responses and booking enquiry assistance
-- Conversation summarization for clinic staff
-- Mandatory human-in-the-loop approval before sending AI-drafted replies
-- Automated complaint escalation and follow-up task generation
+Historical migration names and sample settings still mention WhatsApp; they do not indicate an active WhatsApp automation workflow in the current application.
