@@ -48,3 +48,6 @@ next-env.d.ts
 *.db
 *.db-wal
 *.db-shm
+# Go cache and binaries
+.gocache/
+*.exe

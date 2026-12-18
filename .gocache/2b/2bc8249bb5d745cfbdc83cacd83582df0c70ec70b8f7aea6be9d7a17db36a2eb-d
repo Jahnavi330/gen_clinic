@@ -1,6 +1,0 @@
-./bridge.go
-./client.go
-./config.go
-./main.go
-./server.go
-./bridge_test.go
