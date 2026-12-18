@@ -9,14 +9,17 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       job_id?: string;
-      status?: "sent" | "failed";
+      status?: "sent" | "failed" | "skipped";
       whatsapp_message_id?: string;
       error_message?: string;
     };
 
-    if (!body.job_id || (body.status !== "sent" && body.status !== "failed")) {
+    if (
+      !body.job_id ||
+      (body.status !== "sent" && body.status !== "failed" && body.status !== "skipped")
+    ) {
       return NextResponse.json(
-        { success: false, message: "job_id and valid status ('sent' | 'failed') are required." },
+        { success: false, message: "job_id and valid status ('sent' | 'failed' | 'skipped') are required." },
         { status: 400 }
       );
     }
@@ -82,6 +85,25 @@ export async function POST(request: Request) {
             whatsapp_confirmation_message_id: body.whatsapp_message_id || null,
             whatsapp_confirmation_sent_at: nowIso,
             whatsapp_confirmation_error: null,
+          })
+          .eq("id", job.booking_id);
+      }
+    } else if (body.status === "skipped") {
+      await supabase
+        .from("notification_jobs")
+        .update({
+          status: "skipped",
+          error_message: body.error_message || "Skipped by bridge",
+          locked_at: null,
+        })
+        .eq("id", job.id);
+
+      if (job.booking_id) {
+        await supabase
+          .from("bookings")
+          .update({
+            whatsapp_confirmation_status: "skipped",
+            whatsapp_confirmation_error: body.error_message || "Skipped by bridge",
           })
           .eq("id", job.booking_id);
       }

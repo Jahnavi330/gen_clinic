@@ -37,13 +37,18 @@ export async function getClinicSettings(
   };
 }
 
+export function isWhatsAppLiveEnabled(): boolean {
+  return (
+    process.env.WHATSAPP_LIVE_ENABLED?.trim().toLowerCase() === "true" ||
+    process.env.WHATSAPP_MODE?.trim().toLowerCase() === "live"
+  );
+}
+
 export function resolveActiveWhatsAppProvider(
   dbProvider?: ActiveWhatsAppProvider | null
 ): ActiveWhatsAppProvider {
   const envProvider = process.env.WHATSAPP_PROVIDER?.trim().toLowerCase();
-  const liveEnabled =
-    process.env.WHATSAPP_LIVE_ENABLED?.trim().toLowerCase() === "true" ||
-    process.env.WHATSAPP_MODE?.trim().toLowerCase() === "live";
+  const liveEnabled = isWhatsAppLiveEnabled();
 
   const candidate = (envProvider || dbProvider || "mock") as ActiveWhatsAppProvider;
 
@@ -56,21 +61,60 @@ export function resolveActiveWhatsAppProvider(
   return "mock";
 }
 
-export function isRecipientAllowedForLiveSend(phone: string): {
+function isValidPhoneDigits(digits: string): boolean {
+  return /^\d{10,15}$/.test(digits);
+}
+
+export function parseWhatsAppTestAllowlist(rawAllowlist?: string): string[] {
+  const source = (rawAllowlist ?? process.env.WHATSAPP_TEST_ALLOWLIST)?.trim() ?? "";
+  if (!source) {
+    return [];
+  }
+
+  const unique = new Set<string>();
+  for (const item of source.split(",")) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const digits = toWhatsAppDigits(trimmed);
+    if (isValidPhoneDigits(digits)) {
+      unique.add(digits);
+    }
+  }
+  return Array.from(unique);
+}
+
+export function isRecipientAllowedForLiveSend(
+  phone: string,
+  rawAllowlistOverride?: string
+): {
   allowed: boolean;
   reason?: string;
 } {
-  const rawAllowlist = process.env.WHATSAPP_TEST_ALLOWLIST?.trim();
-  if (!rawAllowlist) {
-    return { allowed: true };
-  }
   const digits = toWhatsAppDigits(phone);
-  const allowedDigits = rawAllowlist
-    .split(",")
-    .map((item) => toWhatsAppDigits(item.trim()))
-    .filter(Boolean);
+  if (!isValidPhoneDigits(digits)) {
+    return {
+      allowed: false,
+      reason: "Invalid recipient phone number for live WhatsApp send.",
+    };
+  }
 
-  if (allowedDigits.length === 0 || allowedDigits.includes(digits)) {
+  const rawAllowlist = (rawAllowlistOverride ?? process.env.WHATSAPP_TEST_ALLOWLIST)?.trim();
+  if (!rawAllowlist) {
+    return {
+      allowed: false,
+      reason: "WHATSAPP_TEST_ALLOWLIST is missing or empty; blocking live send during restricted testing.",
+    };
+  }
+
+  const allowedDigits = parseWhatsAppTestAllowlist(rawAllowlist);
+  if (allowedDigits.length === 0) {
+    return {
+      allowed: false,
+      reason: "WHATSAPP_TEST_ALLOWLIST contains no valid phone numbers; blocking live send during restricted testing.",
+    };
+  }
+
+  if (allowedDigits.includes(digits)) {
     return { allowed: true };
   }
   return {
@@ -290,6 +334,18 @@ async function dispatchViaMetaCloudApi(
   supabase: SupabaseClient,
   job: NotificationJobRecord
 ): Promise<void> {
+  const allowCheck = isRecipientAllowedForLiveSend(job.recipient_phone);
+  if (!allowCheck.allowed) {
+    await supabase
+      .from("notification_jobs")
+      .update({
+        status: "skipped",
+        error_message: allowCheck.reason ?? "Blocked by test allowlist.",
+      })
+      .eq("id", job.id);
+    return;
+  }
+
   const token = process.env.WHATSAPP_TOKEN?.trim();
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
   if (!token || !phoneId) {

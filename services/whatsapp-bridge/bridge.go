@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store/sqlstore"
@@ -85,7 +88,7 @@ func NewBridge(ctx context.Context, cfg Config) (*Bridge, error) {
 
 	b := &Bridge{
 		cfg:       cfg,
-		api:       NewAPIClient(cfg.GenClinicAPIURL, cfg.BridgeSecret),
+		api:       NewAPIClient(cfg.GenClinicAPIURL, cfg.BridgeSecret, cfg.VercelAutomationBypassSecret),
 		container: container,
 		client:    client,
 		startedAt: time.Now(),
@@ -168,12 +171,22 @@ func (b *Bridge) setStatus(status, errMsg string) {
 	go b.pushHeartbeat()
 }
 
+func renderQRToTerminal(w io.Writer, code string) {
+	if w == nil || strings.TrimSpace(code) == "" {
+		return
+	}
+	qrterminal.GenerateHalfBlock(code, qrterminal.L, w)
+}
+
 func (b *Bridge) pushHeartbeat() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := b.api.SendHeartbeat(ctx, b.Snapshot()); err != nil {
+	snap := b.Snapshot()
+	if err := b.api.SendHeartbeat(ctx, snap); err != nil {
 		log.Printf("[Bridge] Heartbeat error: %v", err)
+		return
 	}
+	log.Printf("[Bridge] Heartbeat OK (authenticated with GenClinic backend, status=%s)", snap.Status)
 }
 
 func (b *Bridge) ConnectOrPair() error {
@@ -200,19 +213,23 @@ func (b *Bridge) ConnectOrPair() error {
 	if b.client.Store.ID == nil {
 		qrChan, err := b.client.GetQRChannel(context.Background())
 		if err != nil {
+			log.Printf("[Bridge] WhatsApp pairing failed to initialize QR channel: %v", err)
 			b.setStatus("error", err.Error())
 			return err
 		}
 
 		if err := b.client.Connect(); err != nil {
+			log.Printf("[Bridge] WhatsApp pairing failed to connect: %v", err)
 			b.setStatus("error", err.Error())
 			return err
 		}
 
 		go func() {
+			qrIndex := 0
 			for item := range qrChan {
 				switch item.Event {
 				case whatsmeow.QRChannelEventCode:
+					qrIndex++
 					b.mu.Lock()
 					b.status = "qr_pending"
 					b.qrCode = item.Code
@@ -220,17 +237,37 @@ func (b *Bridge) ConnectOrPair() error {
 					b.lastError = ""
 					b.mu.Unlock()
 					if b.cfg.PrintQRTerminal {
-						log.Printf("[Bridge] QR Code generated (scan via WhatsApp -> Linked Devices):\n%s", item.Code)
+						if qrIndex == 1 {
+							log.Println("[Bridge] Scan this QR code in WhatsApp -> Linked Devices:")
+						} else {
+							log.Printf("[Bridge] Previous QR code expired; displaying refreshed QR code (#%d). Scan via WhatsApp -> Linked Devices:", qrIndex)
+						}
+						renderQRToTerminal(os.Stdout, item.Code)
 					} else {
-						log.Println("[Bridge] QR Code generated; open Admin Dashboard -> WhatsApp to scan.")
+						if qrIndex == 1 {
+							log.Println("[Bridge] QR code generated; open Admin Dashboard -> WhatsApp (or GET /qr) to scan.")
+						} else {
+							log.Printf("[Bridge] Previous QR code expired; refreshed QR code (#%d) available via Admin Dashboard / GET /qr.", qrIndex)
+						}
 					}
 					go b.pushHeartbeat()
 				case whatsmeow.QRChannelSuccess.Event:
-					log.Println("[Bridge] QR pairing succeeded!")
+					b.mu.Lock()
+					b.qrCode = ""
+					b.qrUpdatedAt = ""
+					b.lastError = ""
+					b.mu.Unlock()
+					log.Println("[Bridge] WhatsApp QR pairing succeeded! Session saved.")
 				case whatsmeow.QRChannelTimeout.Event:
+					b.mu.Lock()
+					b.qrCode = ""
+					b.qrUpdatedAt = ""
+					b.mu.Unlock()
+					log.Println("[Bridge] WhatsApp QR code expired before pairing. Trigger /connect or restart the bridge to generate a new QR code.")
 					b.setStatus("disconnected", "QR code timed out before scanning. Click Connect to generate a new QR.")
 				default:
 					if item.Error != nil {
+						log.Printf("[Bridge] WhatsApp pairing failed: %v", item.Error)
 						b.setStatus("error", item.Error.Error())
 					}
 				}
@@ -240,6 +277,7 @@ func (b *Bridge) ConnectOrPair() error {
 	}
 
 	if err := b.client.Connect(); err != nil {
+		log.Printf("[Bridge] WhatsApp connect failed: %v", err)
 		b.setStatus("error", err.Error())
 		return err
 	}
@@ -284,7 +322,67 @@ func (b *Bridge) Close() {
 	_ = b.container.Close()
 }
 
+var ErrBlockedByAllowlist = errors.New("recipient blocked by WHATSAPP_TEST_ALLOWLIST")
+
+func isValidPhoneDigits(digits string) bool {
+	if len(digits) < 10 || len(digits) > 15 {
+		return false
+	}
+	for _, r := range digits {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func parseAllowlist(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var out []string
+	for _, part := range strings.Split(trimmed, ",") {
+		digits := normalizeDigits(strings.TrimSpace(part))
+		if isValidPhoneDigits(digits) {
+			if _, ok := seen[digits]; !ok {
+				seen[digits] = struct{}{}
+				out = append(out, digits)
+			}
+		}
+	}
+	return out
+}
+
+func isRecipientAllowedForAllowlist(phoneOrDigits, rawAllowlist string) (bool, string) {
+	digits := normalizeDigits(phoneOrDigits)
+	if !isValidPhoneDigits(digits) {
+		return false, "invalid recipient phone number"
+	}
+
+	if strings.TrimSpace(rawAllowlist) == "" {
+		return false, "WHATSAPP_TEST_ALLOWLIST is missing or empty; blocking live send during restricted testing"
+	}
+
+	allowed := parseAllowlist(rawAllowlist)
+	if len(allowed) == 0 {
+		return false, "WHATSAPP_TEST_ALLOWLIST contains no valid phone numbers; blocking live send during restricted testing"
+	}
+
+	for _, a := range allowed {
+		if a == digits {
+			return true, ""
+		}
+	}
+	return false, fmt.Sprintf("recipient %s is not in WHATSAPP_TEST_ALLOWLIST", digits)
+}
+
 func (b *Bridge) SendText(ctx context.Context, phoneOrDigits, text string) (string, error) {
+	if allowed, reason := isRecipientAllowedForAllowlist(phoneOrDigits, b.cfg.WhatsAppTestAllowlist); !allowed {
+		return "", fmt.Errorf("%w: %s", ErrBlockedByAllowlist, reason)
+	}
+
 	if !b.client.IsConnected() || !b.client.IsLoggedIn() {
 		return "", fmt.Errorf("WhatsApp client is not connected")
 	}
@@ -351,6 +449,9 @@ func (b *Bridge) isDuplicateOrSelf(id string) bool {
 
 func (b *Bridge) handleEvent(rawEvt any) {
 	switch evt := rawEvt.(type) {
+	case *events.PairSuccess:
+		log.Println("[Bridge] WhatsApp device paired successfully.")
+
 	case *events.Connected:
 		log.Println("[Bridge] Connected to WhatsApp!")
 		b.setStatus("connected", "")
@@ -360,11 +461,11 @@ func (b *Bridge) handleEvent(rawEvt any) {
 		b.setStatus("disconnected", "Disconnected from WhatsApp")
 
 	case *events.LoggedOut:
-		log.Printf("[Bridge] Logged out from WhatsApp: %v", evt.Reason)
+		log.Printf("[Bridge] Logged out / disconnected from WhatsApp (reason: %s).", evt.Reason.String())
 		b.setStatus("logged_out", fmt.Sprintf("Logged out: %s", evt.Reason.String()))
 
 	case *events.StreamReplaced:
-		log.Println("[Bridge] Stream replaced by another session.")
+		log.Println("[Bridge] Disconnected: WhatsApp session replaced by another client.")
 		b.setStatus("disconnected", "Stream replaced by another WhatsApp Web session")
 
 	case *events.HistorySync:
@@ -529,8 +630,13 @@ func (b *Bridge) pollOnce(ctx context.Context) {
 	for _, job := range res.Jobs {
 		msgID, err := b.SendText(pollCtx, job.RecipientPhone, job.MessageBody)
 		if err != nil {
-			log.Printf("[Bridge] Failed to send job %s: %v", job.ID, err)
-			_ = b.api.AckJob(pollCtx, job.ID, "failed", "", err.Error())
+			if errors.Is(err, ErrBlockedByAllowlist) {
+				log.Printf("[Bridge] Skipped job %s (%s): %v", job.ID, job.EventType, err)
+				_ = b.api.AckJob(pollCtx, job.ID, "skipped", "", err.Error())
+			} else {
+				log.Printf("[Bridge] Failed to send job %s: %v", job.ID, err)
+				_ = b.api.AckJob(pollCtx, job.ID, "failed", "", err.Error())
+			}
 		} else {
 			log.Printf("[Bridge] Sent job %s (%s) -> msgID %s", job.ID, job.EventType, msgID)
 			_ = b.api.AckJob(pollCtx, job.ID, "sent", msgID, "")

@@ -1,6 +1,19 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { toWhatsAppDigits } from "@/lib/validation";
 import { verifyBridgeSecret } from "@/lib/whatsapp/bridge-auth";
+import {
+  getClinicSettings,
+  isRecipientAllowedForLiveSend,
+  resolveActiveWhatsAppProvider,
+} from "@/lib/whatsapp/provider";
+
+const BOOKING_CONSENT_EVENTS = new Set([
+  "APPOINTMENT_REQUESTED",
+  "APPOINTMENT_CONFIRMED",
+  "APPOINTMENT_RESCHEDULED",
+  "APPOINTMENT_REMINDER",
+]);
 
 export async function POST(request: Request) {
   const auth = verifyBridgeSecret(request);
@@ -35,11 +48,23 @@ export async function POST(request: Request) {
         .eq("id", "primary");
     }
 
-    // 2. Fetch due jobs for provider='whatsmeow'
+    // 2. Only dispatch live jobs when whatsmeow is the active live provider
+    const settings = await getClinicSettings(supabase);
+    const activeProvider = resolveActiveWhatsAppProvider(settings.whatsapp_provider);
+    if (activeProvider !== "whatsmeow") {
+      return NextResponse.json({
+        success: true,
+        jobs: [],
+        command,
+      });
+    }
+
+    // 3. Fetch due non-simulated jobs for provider='whatsmeow'
     const { data: dueJobs, error: fetchErr } = await supabase
       .from("notification_jobs")
       .select("id, event_id, event_type, booking_id, recipient_phone, recipient_name, message_body, attempts, max_attempts")
       .eq("provider", "whatsmeow")
+      .eq("is_simulated", false)
       .is("superseded_at", null)
       .in("status", ["queued", "failed"])
       .lte("scheduled_for", nowIso)
@@ -61,6 +86,67 @@ export async function POST(request: Request) {
 
     const claimedJobs = [];
     for (const job of eligible) {
+      // Enforce WHATSAPP_TEST_ALLOWLIST at poll time
+      const allowCheck = isRecipientAllowedForLiveSend(job.recipient_phone);
+      if (!allowCheck.allowed) {
+        await supabase
+          .from("notification_jobs")
+          .update({
+            status: "skipped",
+            error_message: allowCheck.reason ?? "Blocked by test allowlist.",
+            locked_at: null,
+          })
+          .eq("id", job.id)
+          .in("status", ["queued", "failed"]);
+        continue;
+      }
+
+      // Enforce opt-out at poll time
+      const digits = toWhatsAppDigits(job.recipient_phone);
+      const { data: convo } = await supabase
+        .from("whatsapp_conversations")
+        .select("opted_out")
+        .eq("phone_key", digits)
+        .maybeSingle();
+
+      if (convo?.opted_out) {
+        await supabase
+          .from("notification_jobs")
+          .update({
+            status: "skipped",
+            error_message: "Patient opted out of WhatsApp messages.",
+            locked_at: null,
+          })
+          .eq("id", job.id)
+          .in("status", ["queued", "failed"]);
+        continue;
+      }
+
+      // Enforce booking consent & non-cancelled status for appointment events
+      if (job.booking_id && BOOKING_CONSENT_EVENTS.has(job.event_type)) {
+        const { data: bookingRow } = await supabase
+          .from("bookings")
+          .select("status, whatsapp_consent")
+          .eq("id", job.booking_id)
+          .maybeSingle();
+
+        if (
+          bookingRow &&
+          (!bookingRow.whatsapp_consent || bookingRow.status === "cancelled")
+        ) {
+          await supabase
+            .from("notification_jobs")
+            .update({
+              status: "skipped",
+              error_message: "Booking cancelled or WhatsApp consent not granted.",
+              locked_at: null,
+            })
+            .eq("id", job.id)
+            .in("status", ["queued", "failed"]);
+          continue;
+        }
+      }
+
       // Optimistic lock: only claim if still queued/failed
       const { data: locked } = await supabase
         .from("notification_jobs")

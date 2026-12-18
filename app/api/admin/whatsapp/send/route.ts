@@ -5,6 +5,8 @@ import { isValidUuid, sanitizeText, toWhatsAppDigits } from "@/lib/validation";
 import {
   enqueueWhatsAppNotification,
   getClinicSettings,
+  isRecipientAllowedForLiveSend,
+  resolveActiveWhatsAppProvider,
 } from "@/lib/whatsapp/provider";
 
 export async function POST(request: Request) {
@@ -54,6 +56,45 @@ export async function POST(request: Request) {
           auth.refreshedSession,
           404
         );
+      }
+
+      if (job.is_simulated) {
+        return jsonWithSession(
+          { success: false, message: "Simulated jobs cannot be re-queued for live delivery." },
+          auth.refreshedSession,
+          400
+        );
+      }
+
+      const jobDigits = toWhatsAppDigits(job.recipient_phone);
+      const { data: convo } = await supabase
+        .from("whatsapp_conversations")
+        .select("opted_out")
+        .eq("phone_key", jobDigits)
+        .maybeSingle();
+
+      if (convo?.opted_out) {
+        return jsonWithSession(
+          { success: false, message: "Patient opted out of WhatsApp messages." },
+          auth.refreshedSession,
+          400
+        );
+      }
+
+      const settings = await getClinicSettings(supabase);
+      const activeProvider = resolveActiveWhatsAppProvider(settings.whatsapp_provider);
+      if (activeProvider !== "mock") {
+        const allowCheck = isRecipientAllowedForLiveSend(jobDigits);
+        if (!allowCheck.allowed) {
+          return jsonWithSession(
+            {
+              success: false,
+              message: allowCheck.reason ?? "Recipient blocked by WHATSAPP_TEST_ALLOWLIST.",
+            },
+            auth.refreshedSession,
+            403
+          );
+        }
       }
 
       const nowIso = new Date().toISOString();

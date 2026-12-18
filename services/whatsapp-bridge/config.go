@@ -8,12 +8,14 @@ import (
 )
 
 type Config struct {
-	GenClinicAPIURL     string
-	BridgeSecret        string
-	ListenAddr          string
-	SessionDBPath       string
-	PollIntervalSeconds int
-	PrintQRTerminal     bool
+	GenClinicAPIURL              string
+	BridgeSecret                 string
+	VercelAutomationBypassSecret string
+	WhatsAppTestAllowlist        string
+	ListenAddr                   string
+	SessionDBPath                string
+	PollIntervalSeconds          int
+	PrintQRTerminal              bool
 }
 
 func loadDotEnv(path string) {
@@ -51,6 +53,8 @@ func LoadConfig() Config {
 	}
 
 	secret := strings.TrimSpace(os.Getenv("WHATSAPP_BRIDGE_SECRET"))
+	vercelBypassSecret := strings.TrimSpace(os.Getenv("VERCEL_AUTOMATION_BYPASS_SECRET"))
+	testAllowlist := strings.TrimSpace(os.Getenv("WHATSAPP_TEST_ALLOWLIST"))
 
 	listenAddr := strings.TrimSpace(os.Getenv("BRIDGE_LISTEN_ADDR"))
 	if listenAddr == "" {
@@ -75,11 +79,13 @@ func LoadConfig() Config {
 	}
 
 	return Config{
-		GenClinicAPIURL:     apiURL,
-		BridgeSecret:        secret,
-		ListenAddr:          listenAddr,
-		SessionDBPath:       dbPath,
-		PollIntervalSeconds: pollSec,
-		PrintQRTerminal:     printQR,
+		GenClinicAPIURL:              apiURL,
+		BridgeSecret:                 secret,
+		VercelAutomationBypassSecret: vercelBypassSecret,
+		WhatsAppTestAllowlist:        testAllowlist,
+		ListenAddr:                   listenAddr,
+		SessionDBPath:                dbPath,
+		PollIntervalSeconds:          pollSec,
+		PrintQRTerminal:              printQR,
 	}
 }

@@ -6,7 +6,11 @@ import {
   type BotState,
 } from "@/lib/whatsapp/ai-receptionist";
 import { verifyBridgeSecret } from "@/lib/whatsapp/bridge-auth";
-import { getClinicSettings } from "@/lib/whatsapp/provider";
+import {
+  getClinicSettings,
+  isRecipientAllowedForLiveSend,
+  resolveActiveWhatsAppProvider,
+} from "@/lib/whatsapp/provider";
 
 export async function POST(request: Request) {
   const auth = verifyBridgeSecret(request);
@@ -84,6 +88,11 @@ export async function POST(request: Request) {
       .eq("phone_key", digits)
       .maybeSingle();
 
+    const settings = await getClinicSettings(supabase);
+    const activeProvider = resolveActiveWhatsAppProvider(settings.whatsapp_provider);
+    const allowCheck = isRecipientAllowedForLiveSend(digits);
+    const canDispatchLiveReply = activeProvider === "whatsmeow" && allowCheck.allowed;
+
     const lower = text.toLowerCase();
     // Opt-out / Opt-in handling
     if (lower === "stop" || lower === "unsubscribe" || lower === "opt out") {
@@ -99,6 +108,15 @@ export async function POST(request: Request) {
         },
         { onConflict: "phone_key" }
       );
+
+      // Supersede any pending notification jobs for this patient
+      await supabase
+        .from("notification_jobs")
+        .update({ superseded_at: nowIso })
+        .eq("recipient_phone", digits)
+        .in("status", ["queued", "failed"])
+        .is("superseded_at", null);
+
       const replyText =
         "You have been opted out of automated WhatsApp messages from GenClinic. Reply START anytime to re-enable notifications.";
       await supabase.from("whatsapp_messages").insert({
@@ -107,16 +125,24 @@ export async function POST(request: Request) {
         direction: "outbound",
         message_type: "text",
         message_body: replyText,
-        status: "queued",
+        status: canDispatchLiveReply ? "queued" : "skipped",
         sender_type: "system",
         is_read: true,
         is_simulated: false,
-        message_provider: "whatsmeow",
+        message_provider: activeProvider,
+        error_message: canDispatchLiveReply
+          ? null
+          : allowCheck.reason ?? "Live WhatsApp sending is disabled.",
       });
-      return NextResponse.json({ success: true, reply_text: replyText });
+      return NextResponse.json({
+        success: true,
+        reply_text: canDispatchLiveReply ? replyText : "",
+      });
     }
 
+    let isOptedOut = Boolean(existingConvo?.opted_out);
     if (lower === "start" || lower === "subscribe") {
+      isOptedOut = false;
       await supabase.from("whatsapp_conversations").upsert(
         {
           phone_key: digits,
@@ -131,13 +157,18 @@ export async function POST(request: Request) {
 
     const aiEnabledGlobally =
       process.env.WHATSAPP_AI_ENABLED?.trim().toLowerCase() !== "false";
-    const settings = await getClinicSettings(supabase);
 
     const convoAiEnabled =
       existingConvo?.ai_enabled !== undefined ? existingConvo.ai_enabled : true;
     const isHumanHandoff = Boolean(existingConvo?.human_handoff);
 
-    if (!aiEnabledGlobally || !settings.whatsapp_ai_enabled || !convoAiEnabled || isHumanHandoff) {
+    if (
+      isOptedOut ||
+      !aiEnabledGlobally ||
+      !settings.whatsapp_ai_enabled ||
+      !convoAiEnabled ||
+      isHumanHandoff
+    ) {
       await supabase.from("whatsapp_conversations").upsert(
         {
           phone_key: digits,
@@ -190,20 +221,23 @@ export async function POST(request: Request) {
         direction: "outbound",
         message_type: "text",
         message_body: result.replyText,
-        status: "queued",
+        status: canDispatchLiveReply ? "queued" : "skipped",
         sender_type: "ai",
         event_type: "AI_REPLY",
         is_read: true,
         is_simulated: false,
-        message_provider: "whatsmeow",
+        message_provider: activeProvider,
+        error_message: canDispatchLiveReply
+          ? null
+          : allowCheck.reason ?? "Live WhatsApp sending is disabled.",
       })
       .select("id")
       .single();
 
     return NextResponse.json({
       success: true,
-      reply_text: result.replyText,
-      message_id: replyRow?.id ?? "",
+      reply_text: canDispatchLiveReply ? result.replyText : "",
+      message_id: canDispatchLiveReply ? (replyRow?.id ?? "") : "",
     });
   } catch (err) {
     console.error("[Bridge Inbound Exception]", err);
