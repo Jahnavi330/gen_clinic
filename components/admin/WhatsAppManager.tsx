@@ -718,9 +718,11 @@ export function WhatsAppManager() {
                             ? "bg-emerald-100 text-emerald-800"
                             : job.status === "failed"
                               ? "bg-red-100 text-red-800"
-                              : job.status === "simulated"
-                                ? "bg-purple-100 text-purple-800"
-                                : "bg-amber-100 text-amber-800"
+                              : job.status === "skipped"
+                                ? "bg-slate-100 text-slate-700"
+                                : job.status === "simulated"
+                                  ? "bg-purple-100 text-purple-800"
+                                  : "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {job.status}
@@ -732,7 +734,7 @@ export function WhatsAppManager() {
                     <td className="py-2 pr-3">
                       {job.status === "failed" ? (
                         <div className="flex items-center gap-2">
-                          <span className="text-red-600 truncate max-w-48">
+                          <span className="text-red-600 truncate max-w-48" title={job.error_message || "Failed"}>
                             {job.error_message || "Failed"}
                           </span>
                           <button
@@ -744,6 +746,10 @@ export function WhatsAppManager() {
                             Retry
                           </button>
                         </div>
+                      ) : job.status === "skipped" ? (
+                        <span className="text-amber-700 text-xs block max-w-64 truncate" title={job.error_message || "Skipped"}>
+                          {job.error_message || "Skipped (no reason recorded)"}
+                        </span>
                       ) : (
                         <span className="text-slate-400">
                           {job.whatsapp_message_id ? `ID: ${job.whatsapp_message_id.slice(0, 12)}...` : "—"}
