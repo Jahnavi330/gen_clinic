@@ -1,12 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkSlotAvailability } from "@/lib/bookings/availability";
 import type { BookingRecord, WhatsAppMessageStatus } from "@/lib/types/database";
+import { toWhatsAppDigits } from "@/lib/validation";
 import {
   enqueueWhatsAppNotification,
   getClinicSettings,
 } from "@/lib/whatsapp/provider";
 import { scheduleAppointmentReminders } from "@/lib/whatsapp/reminders";
-import { buildAppointmentConfirmedMessage } from "@/lib/whatsapp/templates";
+import {
+  buildAppointmentConfirmedMessage,
+  buildMinimalAppointmentConfirmedMessage,
+} from "@/lib/whatsapp/templates";
 
 export interface ConfirmBookingInput {
   existing: BookingRecord;
@@ -90,14 +94,26 @@ export async function confirmBookingAndNotify(
     bookingUpdates.admin_notes = input.adminNotes || null;
   }
 
-  const { data: confirmedBooking, error: confirmErr } = await supabase
+  const transitionedToConfirmed = existing.status !== "confirmed";
+  const updateQuery = supabase
     .from("bookings")
     .update(bookingUpdates)
-    .eq("id", existing.id)
+    .eq("id", existing.id);
+
+  const { data: confirmedBooking, error: confirmErr } = await (
+    transitionedToConfirmed ? updateQuery.neq("status", "confirmed") : updateQuery
+  )
     .select("*")
-    .single();
+    .maybeSingle();
 
   if (confirmErr || !confirmedBooking) {
+    if (transitionedToConfirmed && !confirmErr && !confirmedBooking) {
+      return {
+        ok: false,
+        status: 409,
+        message: "Booking was already confirmed.",
+      };
+    }
     console.error("[Booking Confirm Error]", confirmErr);
     return {
       ok: false,
@@ -129,30 +145,45 @@ export async function confirmBookingAndNotify(
 
   let whatsappStatus: WhatsAppMessageStatus | "not_sent" = "not_sent";
   const recipientPhone = existing.whatsapp_number || existing.phone;
-  const canSendWhatsApp = Boolean(existing.whatsapp_consent && recipientPhone);
+  const canSendWhatsApp = Boolean(
+    transitionedToConfirmed && existing.whatsapp_consent && recipientPhone
+  );
 
   if (canSendWhatsApp && recipientPhone) {
     try {
       const settings = await getClinicSettings(supabase);
-      const msgBody = buildAppointmentConfirmedMessage({
-        patientName: existing.full_name,
-        clinicName: settings.clinic_name,
-        confirmedDate: targetDate,
-        confirmedTime: targetTime,
-        doctorName,
-        arrivalMinutesBefore: settings.arrival_minutes_before,
-        slotChangedFromRequested: slotChanged,
-        requestedDate: existing.preferred_date,
-        requestedTime: existing.preferred_time,
-      });
+      const normalizedRecipient = toWhatsAppDigits(recipientPhone);
+      const verifiedDigits = toWhatsAppDigits(existing.whatsapp_verified_phone || "");
+      const hasValidVerifiedAt = Boolean(
+        existing.whatsapp_verified_at &&
+          !Number.isNaN(new Date(existing.whatsapp_verified_at).getTime())
+      );
+      const isVerifiedRecipient = Boolean(
+        hasValidVerifiedAt && verifiedDigits && verifiedDigits === normalizedRecipient
+      );
+      const msgBody = isVerifiedRecipient
+        ? buildAppointmentConfirmedMessage({
+            patientName: existing.full_name,
+            clinicName: settings.clinic_name,
+            confirmedDate: targetDate,
+            confirmedTime: targetTime,
+            doctorName,
+            arrivalMinutesBefore: settings.arrival_minutes_before,
+            slotChangedFromRequested: slotChanged,
+            requestedDate: existing.preferred_date,
+            requestedTime: existing.preferred_time,
+          })
+        : buildMinimalAppointmentConfirmedMessage({
+            clinicName: settings.clinic_name,
+          });
 
       const waRes = await enqueueWhatsAppNotification(supabase, {
         eventType: "APPOINTMENT_CONFIRMED",
-        idempotencyKey: `confirmed:${existing.id}:${targetDate}:${targetTime}:${existing.updated_at || "v1"}`,
+        idempotencyKey: `confirmed:${existing.id}:${targetDate}:${targetTime}`,
         bookingId: existing.id,
         leadId: existing.lead_id,
         recipientPhone,
-        recipientName: existing.full_name,
+        recipientName: isVerifiedRecipient ? existing.full_name : null,
         messageBody: msgBody,
         sentBy: "admin",
         supersedePreviousForBooking: true,
@@ -160,16 +191,18 @@ export async function confirmBookingAndNotify(
       });
       whatsappStatus = waRes.status;
 
-      await scheduleAppointmentReminders(supabase, {
-        bookingId: existing.id,
-        leadId: existing.lead_id,
-        patientName: existing.full_name,
-        recipientPhone,
-        appointmentDate: targetDate,
-        appointmentTime: targetTime,
-        doctorName,
-        settings,
-      });
+      if (isVerifiedRecipient) {
+        await scheduleAppointmentReminders(supabase, {
+          bookingId: existing.id,
+          leadId: existing.lead_id,
+          patientName: existing.full_name,
+          recipientPhone,
+          appointmentDate: targetDate,
+          appointmentTime: targetTime,
+          doctorName,
+          settings,
+        });
+      }
     } catch (waErr) {
       console.error("[Booking Confirm] WhatsApp queue error:", waErr);
     }

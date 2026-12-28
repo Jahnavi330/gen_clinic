@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { CLINIC } from "@/lib/clinic";
 import { getEmailMode, sendEmailNotification } from "@/lib/email/sendEmail";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/supabase/admin-auth";
@@ -11,18 +10,6 @@ import {
   validateBookingPayload,
   type BookingPayload,
 } from "@/lib/validation";
-import {
-  buildWhatsAppVerificationLink,
-  generateBookingVerificationCode,
-  getClinicWhatsAppPhone,
-  getVerificationExpiryIso,
-} from "@/lib/whatsapp/consent";
-import {
-  enqueueWhatsAppNotification,
-  getClinicSettings,
-  getWhatsAppRecipientMode,
-} from "@/lib/whatsapp/provider";
-import { buildAppointmentRequestedMessage } from "@/lib/whatsapp/templates";
 
 export async function POST(request: Request) {
   try {
@@ -107,15 +94,6 @@ export async function POST(request: Request) {
     const whatsappPhone = payload.whatsappConsent
       ? normalizeIndianPhone(payload.whatsappNumber?.trim() || payload.phone)
       : null;
-    const recipientMode = getWhatsAppRecipientMode();
-    const requiresPatientVerification =
-      recipientMode === "production" && Boolean(payload.whatsappConsent && whatsappPhone);
-    const verificationCode = requiresPatientVerification
-      ? generateBookingVerificationCode()
-      : null;
-    const verificationExpiresAt = requiresPatientVerification
-      ? getVerificationExpiryIso()
-      : null;
     const emailMode = getEmailMode();
     const isSimulated = emailMode === "mock";
 
@@ -153,10 +131,8 @@ export async function POST(request: Request) {
         lead_id: leadId,
         full_name: payload.fullName,
         phone: normalizedPhone,
-        whatsapp_consent: requiresPatientVerification ? false : Boolean(payload.whatsappConsent),
+        whatsapp_consent: Boolean(payload.whatsappConsent),
         whatsapp_number: whatsappPhone,
-        whatsapp_verification_code: verificationCode,
-        whatsapp_verification_expires_at: verificationExpiresAt,
         email: payload.email || null,
         service_needed: payload.serviceNeeded,
         preferred_date: payload.preferredDate,
@@ -247,8 +223,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // 5. Record booking history & queue WhatsApp acknowledgement if opted in
-    let whatsappStatus = "not_sent";
+    // 5. Record booking history (WhatsApp confirmation is queued only when admin confirms)
+    const whatsappStatus = "not_sent";
     if (bookingRow?.id) {
       await supabase.from("booking_history").insert({
         booking_id: bookingRow.id,
@@ -259,43 +235,7 @@ export async function POST(request: Request) {
         reason: "Patient submitted booking request via website",
         changed_by: "patient",
       });
-
-      if (requiresPatientVerification) {
-        whatsappStatus = "verification_required";
-      } else if (payload.whatsappConsent && whatsappPhone) {
-        try {
-          const settings = await getClinicSettings(supabase);
-          const msgBody = buildAppointmentRequestedMessage({
-            patientName: payload.fullName,
-            clinicName: settings.clinic_name,
-            requestedDate: payload.preferredDate,
-            requestedTime: payload.preferredTime,
-          });
-          const waResult = await enqueueWhatsAppNotification(supabase, {
-            eventType: "APPOINTMENT_REQUESTED",
-            idempotencyKey: `requested:${bookingRow.id}`,
-            bookingId: bookingRow.id,
-            leadId,
-            recipientPhone: whatsappPhone,
-            recipientName: payload.fullName,
-            messageBody: msgBody,
-            dbProvider: settings.whatsapp_provider,
-          });
-          whatsappStatus = waResult.status;
-        } catch (waErr) {
-          // Never fail or roll back booking if WhatsApp queueing fails
-          console.error("[Booking API] WhatsApp acknowledgement queue error:", waErr);
-        }
-      }
     }
-
-    const clinicWhatsAppPhone = getClinicWhatsAppPhone() || CLINIC.phone;
-    const whatsappVerifyUrl = verificationCode
-      ? buildWhatsAppVerificationLink({
-          clinicPhone: clinicWhatsAppPhone,
-          verificationCode,
-        })
-      : null;
 
     return NextResponse.json(
       {
@@ -304,8 +244,6 @@ export async function POST(request: Request) {
         email_delivery_status: emailResult.status,
         email_simulated: emailResult.simulated,
         whatsapp_status: whatsappStatus,
-        whatsapp_verification_code: verificationCode,
-        whatsapp_verify_url: whatsappVerifyUrl,
         data: {
           fullName: payload.fullName,
           serviceNeeded: payload.serviceNeeded,

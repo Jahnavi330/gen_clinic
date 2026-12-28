@@ -41,6 +41,19 @@ export function buildAppointmentRequestedMessage(params: {
   ].join("\n");
 }
 
+export function buildMinimalAppointmentConfirmedMessage(params: {
+  clinicName?: string;
+}): string {
+  const clinic = params.clinicName || CLINIC.name;
+  return [
+    `Hello!`,
+    ``,
+    `Your appointment request with ${clinic} has been confirmed. ✅`,
+    ``,
+    `For your appointment details, please call us at ${CLINIC.phone} or email ${CLINIC.email}.`,
+  ].join("\n");
+}
+
 export function buildAppointmentConfirmedMessage(params: {
   patientName: string;
   clinicName?: string;

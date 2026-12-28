@@ -8,6 +8,7 @@ import type {
   WhatsAppMessageStatus,
 } from "@/lib/types/database";
 import { normalizeIndianPhone, toWhatsAppDigits } from "@/lib/validation";
+import { buildMinimalAppointmentConfirmedMessage } from "@/lib/whatsapp/templates";
 
 export type WhatsAppRecipientMode = "test" | "production";
 
@@ -213,22 +214,47 @@ export async function findAuthorizedConsentedBookingForPhone(
       };
     }
 
-    if (!bookingRow.whatsapp_consent || !bookingRow.whatsapp_verified_at) {
+    if (!bookingRow.whatsapp_consent) {
       return {
         authorized: false,
         bookingId: bookingRow.id as string,
         status: (bookingRow.status as string) ?? null,
-        reason: "Patient has not completed WhatsApp consent verification for this booking.",
+        reason: "Patient has not consented to WhatsApp notifications for this booking.",
       };
     }
 
     const verifiedDigits = toWhatsAppDigits((bookingRow.whatsapp_verified_phone as string) || "");
-    if (!verifiedDigits || verifiedDigits !== digits) {
+    const hasValidVerifiedAt = Boolean(
+      bookingRow.whatsapp_verified_at &&
+        !Number.isNaN(new Date(bookingRow.whatsapp_verified_at as string).getTime())
+    );
+    const isVerified = Boolean(hasValidVerifiedAt && verifiedDigits && verifiedDigits === digits);
+
+    if (!isVerified) {
+      if (bookingRow.status !== "confirmed") {
+        return {
+          authorized: false,
+          bookingId: bookingRow.id as string,
+          status: (bookingRow.status as string) ?? null,
+          reason: "Unverified recipients can only receive confirmation for a confirmed booking.",
+        };
+      }
+      const consentedDigits = toWhatsAppDigits(
+        (bookingRow.whatsapp_number as string) || (bookingRow.phone as string) || ""
+      );
+      if (!consentedDigits || consentedDigits !== digits) {
+        return {
+          authorized: false,
+          bookingId: bookingRow.id as string,
+          status: (bookingRow.status as string) ?? null,
+          reason: "Destination phone does not match the consented WhatsApp number on this booking.",
+        };
+      }
       return {
-        authorized: false,
+        authorized: true,
         bookingId: bookingRow.id as string,
         status: (bookingRow.status as string) ?? null,
-        reason: "Destination phone does not match the verified WhatsApp number on this booking.",
+        reason: "unverified_consented",
       };
     }
 
@@ -297,6 +323,7 @@ export async function authorizeLiveRecipient(
   allowed: boolean;
   mode: WhatsAppRecipientMode;
   resolvedBookingId: string | null;
+  isVerified?: boolean;
   reason?: string;
 }> {
   const mode = getWhatsAppRecipientMode(params.modeOverride);
@@ -336,6 +363,19 @@ export async function authorizeLiveRecipient(
   }
 
   if (
+    bookingCheck.reason === "unverified_consented" &&
+    (!params.bookingId || params.eventType !== "APPOINTMENT_CONFIRMED")
+  ) {
+    return {
+      allowed: false,
+      mode,
+      resolvedBookingId: bookingCheck.bookingId,
+      isVerified: false,
+      reason: "Patient has not completed WhatsApp consent verification for sensitive appointment updates.",
+    };
+  }
+
+  if (
     bookingCheck.status === "cancelled" &&
     params.eventType !== "APPOINTMENT_CANCELLED"
   ) {
@@ -351,6 +391,7 @@ export async function authorizeLiveRecipient(
     allowed: true,
     mode,
     resolvedBookingId: bookingCheck.bookingId,
+    isVerified: bookingCheck.reason !== "unverified_consented",
   };
 }
 
@@ -445,6 +486,8 @@ export async function enqueueWhatsAppNotification(
   }
 
   let effectiveBookingId = params.bookingId ?? null;
+  let effectiveMessageBody = params.messageBody;
+  let effectiveRecipientName = params.recipientName ?? null;
 
   // Recipient mode authorization & per-recipient rate limit in live mode
   if (provider !== "mock") {
@@ -495,6 +538,10 @@ export async function enqueueWhatsAppNotification(
     }
 
     effectiveBookingId = params.bookingId ?? authCheck.resolvedBookingId;
+    if (authCheck.isVerified === false) {
+      effectiveMessageBody = buildMinimalAppointmentConfirmedMessage({});
+      effectiveRecipientName = null;
+    }
 
     const rate = checkRateLimit(`wa-recipient-enqueue:${digits}`, 10, 60_000);
     if (!rate.allowed) {
@@ -553,8 +600,8 @@ export async function enqueueWhatsAppNotification(
         booking_id: effectiveBookingId,
         lead_id: params.leadId ?? null,
         recipient_phone: digits,
-        recipient_name: params.recipientName ?? null,
-        message_body: params.messageBody,
+        recipient_name: effectiveRecipientName,
+        message_body: effectiveMessageBody,
         provider,
         status: initialStatus,
         is_simulated: isMock,
@@ -577,7 +624,7 @@ export async function enqueueWhatsAppNotification(
   await supabase.from("whatsapp_messages").insert({
     booking_id: effectiveBookingId,
     lead_id: params.leadId ?? null,
-    patient_name: params.recipientName ?? null,
+    patient_name: effectiveRecipientName,
     patient_phone: digits,
     direction: "outbound",
     message_type: "text",

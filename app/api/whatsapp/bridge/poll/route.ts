@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { toWhatsAppDigits } from "@/lib/validation";
+import { buildMinimalAppointmentConfirmedMessage } from "@/lib/whatsapp/templates";
 import { verifyBridgeSecret } from "@/lib/whatsapp/bridge-auth";
 import {
   authorizeLiveRecipient,
@@ -161,8 +162,17 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (locked) {
+        const safeMessageBody =
+          authCheck.isVerified === false
+            ? buildMinimalAppointmentConfirmedMessage({})
+            : locked.message_body;
+        const safeRecipientName =
+          authCheck.isVerified === false ? null : locked.recipient_name;
+
         claimedJobs.push({
           ...locked,
+          message_body: safeMessageBody,
+          recipient_name: safeRecipientName,
           booking_id: locked.booking_id ?? authCheck.resolvedBookingId ?? "",
           authorized: true,
         });
